@@ -12,7 +12,7 @@ namespace CityRise.Game
     public static class ProductIcons
     {
         const int Layer = 30;
-        const int Size = 160;
+        const int Size = 256;
         static readonly Dictionary<string, Texture> cache = new Dictionary<string, Texture>();
         static Camera cam;
         static Transform stage;
@@ -35,7 +35,7 @@ namespace CityRise.Game
             foreach (var r in rs) b.Encapsulate(r.bounds);
             // Model ne boyda olursa olsun kareye sığsın.
             float radius = Mathf.Max(0.01f, b.extents.magnitude);
-            cam.transform.position = b.center + new Vector3(0, 0.45f, -1f).normalized * radius * 3.1f;
+            cam.transform.position = b.center + new Vector3(0, 0.55f, -1f).normalized * radius * 2.75f;
             cam.transform.LookAt(b.center);
             cam.nearClipPlane = radius * 0.1f;
             cam.farClipPlane = radius * 10f;
@@ -60,7 +60,7 @@ namespace CityRise.Game
             cam.enabled = false;
             cam.fieldOfView = 30f;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.95f, 0.93f, 0.88f, 1f);
+            cam.backgroundColor = new Color(0f, 0f, 0f, 0f);   // saydam: kartın üstünde yalnızca ürün görünür
             cam.cullingMask = 1 << Layer;
             var key = new GameObject("UrunIsigi").AddComponent<Light>();
             key.transform.SetParent(stage, false);

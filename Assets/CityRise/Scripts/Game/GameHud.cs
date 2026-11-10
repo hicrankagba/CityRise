@@ -430,47 +430,50 @@ namespace CityRise.Game
 
         void BuildProductPanel()
         {
-            productPanel = UIKit.Box("UrunPaneli", interiorBar, UIKit.Panel).rectTransform;
+            // Buzlu cam görünümlü panel: yarı saydam açık gri, ince açık kenar.
+            var panelImg = UIKit.Box("UrunPaneli", interiorBar, new Color(0.22f, 0.25f, 0.3f, 0.82f));
+            Glass(panelImg.gameObject, 0.45f);
+            productPanel = panelImg.rectTransform;
             productPanel.anchorMin = new Vector2(1, 0);
             productPanel.anchorMax = new Vector2(1, 1);
             productPanel.pivot = new Vector2(1, 0.5f);
-            productPanel.offsetMin = new Vector2(-760, 28);
+            productPanel.offsetMin = new Vector2(-800, 28);
             productPanel.offsetMax = new Vector2(-28, -160);
-            UIKit.Label("Baslik", productPanel, Loc.T("prod.title"), 38, Color.white, TextAnchor.UpperLeft, FontStyle.Bold)
-                .rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -16), new Vector2(420, 50));
+            Shadowed(UIKit.Label("Baslik", productPanel, Loc.T("prod.title"), 42, Color.white, TextAnchor.UpperLeft, FontStyle.Bold))
+                .rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -14), new Vector2(420, 56));
             var close = UIKit.Button("Kapat", productPanel, "Tamam", UIKit.Green, () => { productPanel.gameObject.SetActive(false); game.ShiftInteriorView(false); }, 34);
-            ((RectTransform)close.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -12), new Vector2(150, 64));
-            var fill = UIKit.Button("HepsiniDoldur", productPanel, Loc.T("prod.fillall"), UIKit.Accent, () =>
+            ((RectTransform)close.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -12), new Vector2(170, 68));
+            var fill = UIKit.Button("HepsiniDoldur", productPanel, Loc.T("prod.fillall"), new Color(0.88f, 0.9f, 0.93f, 0.85f), () =>
             {
                 if (interiorPlot == null) return;
                 int n = eco.RestockAll(interiorPlot.id);
                 if (n == 0) Toast(Loc.T("prod.full.or.cash"));
                 RefreshProductPanel();
-            }, 24);
-            ((RectTransform)fill.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-176, -12), new Vector2(200, 64));
-            fill.GetComponentInChildren<Text>().color = UIKit.TextDark;
-            productInfo = UIKit.Label("Bilgi", productPanel, "", 21, new Color(1, 1, 1, 0.8f), TextAnchor.UpperLeft);
-            productInfo.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -80), new Vector2(380, 60));
+            }, 28);
+            ((RectTransform)fill.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-196, -12), new Vector2(210, 68));
+            fill.GetComponentInChildren<Text>().color = new Color(0.25f, 0.27f, 0.3f);
+            productInfo = Shadowed(UIKit.Label("Bilgi", productPanel, "", 23, Color.white, TextAnchor.UpperLeft));
+            productInfo.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -86), new Vector2(410, 70));
             // Depo: doluluk, "Rafa diz", depoyu büyüt.
             var shelve = UIKit.Button("RafaDiz", productPanel, Loc.T("prod.shelve"), new Color(0.2f, 0.5f, 0.75f), () =>
             {
                 if (interiorPlot == null) return;
                 if (eco.RefillNow(interiorPlot.id) == 0) Toast(Loc.T("prod.shelve.none"));
                 RefreshProductPanel();
-            }, 20);
-            ((RectTransform)shelve.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-180, -84), new Vector2(150, 52));
+            }, 24);
+            ((RectTransform)shelve.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-196, -90), new Vector2(160, 54));
             depotButton = UIKit.Button("DepoBuyut", productPanel, "", new Color(0.55f, 0.4f, 0.75f), () =>
             {
                 if (interiorPlot == null) return;
                 if (!eco.UpgradeDepot(interiorPlot.id)) Toast(Loc.T("edit.nocash"));
                 RefreshProductPanel();
-            }, 18);
-            ((RectTransform)depotButton.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -84), new Vector2(160, 52));
+            }, 21);
+            ((RectTransform)depotButton.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -90), new Vector2(172, 54));
             productGrid = UIKit.Rect("Urunler", productPanel);
             productGrid.anchorMin = Vector2.zero;
             productGrid.anchorMax = Vector2.one;
             productGrid.offsetMin = new Vector2(16, 16);
-            productGrid.offsetMax = new Vector2(-16, -146);
+            productGrid.offsetMax = new Vector2(-16, -158);
             productPanel.gameObject.SetActive(false);
 
             popupLayer = UIKit.Rect("SatisYazilari", root).Stretch();
@@ -508,7 +511,7 @@ namespace CityRise.Game
             var ingredients = Products.IngredientsFor(b.businessId);
             var list = new List<Product>(ingredients);
             list.AddRange(products);
-            const float cw = 172, ch = 236, gap = 8;
+            const float cw = 182, ch = 258, gap = 10;
             float top = 0;
             if (Products.Produces(b.businessId))
             {
@@ -522,39 +525,42 @@ namespace CityRise.Game
                 var recipe = Products.RecipeFor(b.businessId, p.id);
                 int count = b.Count(p.id);
                 int col = i % 4, row = i / 4;
-                var cardColor = isIngredient ? new Color(0.55f, 0.45f, 0.3f, 0.35f) : count == 0 ? new Color(0.85f, 0.25f, 0.2f, 0.35f) : new Color(1, 1, 1, 0.1f);
-                var card = UIKit.Box("Urun", productGrid, cardColor).rectTransform
+                // Cam kart: hafif beyaz, ince açık kenar; stok bitince hafif kırmızı.
+                var cardColor = isIngredient ? new Color(0.32f, 0.26f, 0.18f, 0.7f) : count == 0 ? new Color(0.34f, 0.2f, 0.22f, 0.7f) : new Color(0.16f, 0.18f, 0.22f, 0.66f);
+                var cardImg = UIKit.Box("Urun", productGrid, cardColor);
+                Glass(cardImg.gameObject, 0.5f);
+                var card = cardImg.rectTransform
                     .Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(col * (cw + gap), -top - row * (ch + gap)), new Vector2(cw, ch));
                 var icon = new GameObject("Resim", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
                 icon.transform.SetParent(card, false);
-                icon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(92, 92));
+                icon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -2), new Vector2(118, 112));
                 icon.texture = ProductIcons.Get(game.interiorLibrary, p.model);
                 icon.raycastTarget = false;
-                UIKit.Label("Ad", card, p.name, 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold)
-                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(cw - 8, 26));
+                Shadowed(UIKit.Label("Ad", card, p.name, 23, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold))
+                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(cw - 6, 30));
                 string priceText = isIngredient ? Loc.T("prod.ingredient", Loc.Money(p.cost))
                     : recipe != null ? Loc.T("prod.recipe", Loc.Money(p.price), recipe.ingredientAmount, Products.Ingredient(recipe.ingredient)?.name, recipe.output)
                     : Loc.T("prod.price", Loc.Money(p.price), Loc.Money(p.cost));
-                UIKit.Label("Fiyat", card, priceText, 15, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleCenter)
-                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -124), new Vector2(cw - 8, 22));
+                Shadowed(UIKit.Label("Fiyat", card, priceText, 18, new Color(1, 1, 1, 0.92f), TextAnchor.MiddleCenter))
+                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(cw - 6, 22));
                 // Stok çubuğu.
                 if (isIngredient)
                 {
                     // Hammadde: rafta durmaz; depodaki miktar ve sipariş düğmeleri.
-                    UIKit.Label("Depo", card, b.OnTheWay(p.id) > 0 ? Loc.T("prod.depotway", b.DepotCount(p.id), b.OnTheWay(p.id), ArrivalText(b, p.id)) : Loc.T("prod.depotone", b.DepotCount(p.id)), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold)
-                        .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(cw - 6, 40));
+                    Shadowed(UIKit.Label("Depo", card, b.OnTheWay(p.id) > 0 ? Loc.T("prod.depotway", b.DepotCount(p.id), b.OnTheWay(p.id), ArrivalText(b, p.id)) : Loc.T("prod.depotone", b.DepotCount(p.id)), 17, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold))
+                        .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -166), new Vector2(cw - 6, 40));
                     OrderButtons(card, b, p, cw);
                     continue;
                 }
-                var bar = UIKit.Box("Stok", card, new Color(1, 1, 1, 0.15f)).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(cw - 20, 18));
+                var bar = UIKit.Box("Stok", card, new Color(0.35f, 0.38f, 0.42f, 0.55f)).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -166), new Vector2(cw - 22, 22));
                 var fillBar = UIKit.Box("Dolu", bar, count == 0 ? new Color(0.9f, 0.3f, 0.25f) : UIKit.Green).rectTransform;
                 fillBar.anchorMin = Vector2.zero;
                 fillBar.anchorMax = new Vector2(Mathf.Clamp01(count / (float)cap), 1);
                 fillBar.offsetMin = fillBar.offsetMax = Vector2.zero;
-                UIKit.Label("Sayi", bar, Loc.T("prod.shelf", count, cap), 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform.Stretch();
+                Shadowed(UIKit.Label("Sayi", bar, Loc.T("prod.shelf", count, cap), 17, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold)).rectTransform.Stretch();
                 int way = b.OnTheWay(p.id);
-                UIKit.Label("Depo", card, way > 0 ? Loc.T("prod.depotway", b.DepotCount(p.id), way, ArrivalText(b, p.id)) : Loc.T("prod.depotone", b.DepotCount(p.id)), 15, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter)
-                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(cw - 6, 22));
+                Shadowed(UIKit.Label("Depo", card, way > 0 ? Loc.T("prod.depotway", b.DepotCount(p.id), way, ArrivalText(b, p.id)) : Loc.T("prod.depotone", b.DepotCount(p.id)), 18, Color.white, TextAnchor.MiddleCenter))
+                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -194), new Vector2(cw - 4, 22));
                 if (recipe != null)
                 {
                     // Üretilen ürün: fırına koy.
@@ -568,13 +574,43 @@ namespace CityRise.Game
                         if (interiorPlot == null) return;
                         if (eco.StartProduction(interiorPlot.id, pid)) Toast(Loc.T("prod.baking", p.name, recipe.machine));
                         RefreshProductPanel();
-                    }, 15);
-                    ((RectTransform)bake.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(cw - 12, 40));
+                    }, 17);
+                    ((RectTransform)bake.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(cw - 12, 44));
                     bake.interactable = check == CityEconomy.ProduceCheck.Ok;
                     continue;
                 }
                 OrderButtons(card, b, p, cw);
             }
+        }
+
+        /// <summary>Yarı saydam zemin üstünde okunurluk için yazıya hafif gölge.</summary>
+        static Text Shadowed(Text t)
+        {
+            var sh = t.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0, 0, 0, 0.45f);
+            sh.effectDistance = new Vector2(1.5f, -1.5f);
+            return t;
+        }
+
+        /// <summary>
+        /// Cam görünümü: arkasına 2 px taşan açık renkli çerçeve (Outline bileşeni tüm kutuyu beyaza boyadığı için
+        /// ayrı bir kardeş görüntüyle yapılır).
+        /// </summary>
+        static void Glass(GameObject go, float edge)
+        {
+            var rt = (RectTransform)go.transform;
+            var frame = UIKit.Box("CamKenar", rt, new Color(1, 1, 1, edge * 0.5f)).rectTransform;
+            frame.anchorMin = Vector2.zero;
+            frame.anchorMax = Vector2.one;
+            frame.offsetMin = new Vector2(-2, -2);
+            frame.offsetMax = new Vector2(2, 2);
+            frame.SetAsFirstSibling();
+            // Çerçeve kutunun arkasında kalsın: kutunun kendi rengi önde çizilir, kenarı 2 px görünür.
+            var mask = frame.gameObject.AddComponent<LayoutElement>();
+            mask.ignoreLayout = true;
+            frame.SetParent(rt.parent, true);
+            frame.SetSiblingIndex(rt.GetSiblingIndex());
+            frame.gameObject.AddComponent<FollowRect>().target = rt;
         }
 
         /// <summary>Sipariş düğmeleri: normal kamyon ve hızlı teslimat.</summary>
@@ -592,8 +628,8 @@ namespace CityRise.Game
                     if (!eco.Restock(interiorPlot.id, id)) Toast(Loc.T("edit.nocash"));
                     else Toast(Loc.T("prod.ordered", Mathf.RoundToInt((float)Products.NormalDeliverySeconds)));
                     RefreshProductPanel();
-                }, 16);
-                ((RectTransform)order.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(6, 8), new Vector2(cw - 66, 40));
+                }, 20);
+                ((RectTransform)order.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(6, 8), new Vector2(cw - 72, 44));
                 order.interactable = can;
                 var express = UIKit.Button("Hizli", card, Loc.T("prod.fast"), canFast ? UIKit.Accent : UIKit.Grey, () =>
                 {
@@ -601,8 +637,8 @@ namespace CityRise.Game
                     if (!eco.Restock(interiorPlot.id, id, true)) Toast(Loc.T("edit.nocash"));
                     else Toast(Loc.T("prod.ordered.fast", Loc.Money(fast)));
                     RefreshProductPanel();
-                }, 15);
-                ((RectTransform)express.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-6, 8), new Vector2(54, 40));
+                }, 19);
+                ((RectTransform)express.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-6, 8), new Vector2(60, 44));
                 express.GetComponentInChildren<Text>().color = UIKit.TextDark;
                 express.interactable = canFast;
             }
@@ -614,7 +650,7 @@ namespace CityRise.Game
             int slots = Products.SlotCount(b.level);
             string machine = Products.RecipeFor(b.businessId, Products.For(b.businessId)[0].id)?.machine ?? "";
             var strip = UIKit.Box("Makine", productGrid, new Color(0.85f, 0.45f, 0.15f, 0.25f)).rectTransform
-                .Place(new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(712, 70));
+                .Place(new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(758, 70));
             UIKit.Label("Ad", strip, machine, 20, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(140, 40));
             bool anyReady = false;
             for (int i = 0; i < slots; i++)

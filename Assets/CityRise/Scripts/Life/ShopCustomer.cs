@@ -195,7 +195,16 @@ namespace CityRise.Life
             icon.transform.localPosition = new Vector3(0, 0, -0.01f);
             icon.transform.localScale = new Vector3(0.52f, 0.52f, 1f);
             bubbleIcon = icon.GetComponent<Renderer>();
-            bubbleIcon.material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            // Ürün resmi saydam zeminli: balonun beyazı arkasından görünsün.
+            var iconMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            iconMat.SetFloat("_Surface", 1f);
+            iconMat.SetFloat("_Blend", 0f);
+            iconMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            iconMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            iconMat.SetFloat("_ZWrite", 0f);
+            iconMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            iconMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            bubbleIcon.material = iconMat;
             foreach (var r in new[] { bubbleBack, bubbleIcon }) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             // Balonun kuyruğu.
             var tail = GameObject.CreatePrimitive(PrimitiveType.Quad);

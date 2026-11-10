@@ -11,7 +11,8 @@ namespace CityRise.Game
     /// </summary>
     public static class UIKit
     {
-        public static readonly Color Panel = new Color(0.12f, 0.14f, 0.18f, 0.92f);
+        /// <summary>Buzlu cam görünümlü panel: yarı saydam arduvaz gri.</summary>
+        public static readonly Color Panel = new Color(0.3f, 0.33f, 0.4f, 0.72f);
         public static readonly Color PanelLight = new Color(0.97f, 0.95f, 0.9f, 1f);
         public static readonly Color Accent = new Color(0.98f, 0.73f, 0.16f);
         public static readonly Color Green = new Color(0.3f, 0.72f, 0.36f);

@@ -292,7 +292,7 @@ namespace CityRise.Interior
             Box("ArkaDuvar", new Vector3(0, WallHeight * 0.5f, HalfD + t * 0.5f), new Vector3(w + 2 * t, WallHeight, t), wallMat);
             Box("SagDuvar", new Vector3(HalfW + t * 0.5f, WallHeight * 0.5f, 0), new Vector3(t, WallHeight, d), wallMat);
             // Lambri (duvarın alt bandı), üstünde ince çıta ve süpürgelik.
-            var panel = Flat("Lambri", style.wainscot, 0.35f);
+            var panel = style.brickWainscot && lib.wallBrick != null ? lib.wallBrick : Flat("Lambri", style.wainscot, 0.35f);
             var trim = Flat("Cita", style.trim, 0.45f);
             Box("ArkaLambri", new Vector3(0, WainscotHeight * 0.5f, HalfD - 0.012f), new Vector3(w, WainscotHeight, 0.025f), panel);
             Box("SagLambri", new Vector3(HalfW - 0.012f, WainscotHeight * 0.5f, 0), new Vector3(0.025f, WainscotHeight, d), panel);
@@ -324,10 +324,21 @@ namespace CityRise.Interior
                 face.transform.localPosition = new Vector3(0, WallHeight + 0.75f, HalfD + 0.03f);
                 face.transform.localScale = new Vector3(sw, 1.05f, 1f);
                 face.GetComponent<Renderer>().sharedMaterial = signMaterial;
+                if (style.warm)
+                {
+                    // Tabelanın çevresinde sıcak ampuller (ışıklı tabela).
+                    var bulb = Glow("TabelaAmpul", new Color(1f, 0.8f, 0.5f), 3f);
+                    for (float bx = -sw * 0.5f; bx <= sw * 0.5f + 0.01f; bx += 0.3f)
+                        foreach (float by in new[] { -0.6f, 0.6f })
+                            Box("Ampul", new Vector3(bx, WallHeight + 0.75f + by, HalfD + 0.02f), new Vector3(0.07f, 0.07f, 0.04f), bulb);
+                    for (float by = -0.45f; by <= 0.46f; by += 0.3f)
+                        foreach (float bx in new[] { -sw * 0.5f - 0.05f, sw * 0.5f + 0.05f })
+                            Box("Ampul", new Vector3(bx, WallHeight + 0.75f + by, HalfD + 0.02f), new Vector3(0.07f, 0.07f, 0.04f), bulb);
+                }
             }
         }
 
-        const float WainscotHeight = 1.0f;
+        float WainscotHeight => style.wainscotHeight;
         const float WindowY = 2.45f;
 
         /// <summary>Duvar penceresi: cam, dört kenar çerçeve, orta kayıt ve denizlik. inward: odaya doğru.</summary>
@@ -387,6 +398,15 @@ namespace CityRise.Interior
             public Color frame = new Color(0.95f, 0.94f, 0.9f);
             /// <summary>Tavandan sarkan lamba modeli.</summary>
             public string lamp = "ph/modern_ceiling_lamp_01";
+            /// <summary>Duvarın alt bandı açık tuğla (kafe havası); yükseklik metre.</summary>
+            public bool brickWainscot;
+            public float wainscotHeight = 1.0f;
+            /// <summary>Sıcak, loş ışık (kafe).</summary>
+            public bool warm;
+            /// <summary>Duvarda kara tahta menüler.</summary>
+            public bool wallMenu;
+            /// <summary>Halı deseni: kilim ya da İran halısı.</summary>
+            public bool persianRug;
         }
 
         Style style = new Style();
@@ -398,9 +418,10 @@ namespace CityRise.Interior
             switch (id)
             {
                 case "kafe":
-                    s.floor = FloorKind.Parquet; s.wall = new Color(0.96f, 0.88f, 0.76f);
+                    s.floor = FloorKind.Tiles; s.wall = new Color(0.86f, 0.8f, 0.72f);
                     s.wainscot = new Color(0.36f, 0.24f, 0.16f); s.trim = new Color(0.22f, 0.15f, 0.1f);
                     s.frame = new Color(0.2f, 0.2f, 0.22f); s.lamp = "ph/hanging_industrial_lamp";
+                    s.brickWainscot = true; s.wainscotHeight = 1.15f; s.warm = true; s.wallMenu = true; s.persianRug = true;
                     break;
                 case "firin":
                 case "simit_bufesi":
@@ -438,6 +459,16 @@ namespace CityRise.Interior
         }
 
         static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
+
+        /// <summary>Kendi ışığını veren malzeme (ampul).</summary>
+        static Material Glow(string name, Color c, float intensity)
+        {
+            string key = $"glow{name}{c}{intensity}";
+            if (matCache.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = name };
+            m.SetColor("_BaseColor", c * intensity);
+            return matCache[key] = m;
+        }
 
         /// <summary>Düz renkli malzeme (aynı renk tekrar istenirse aynısı verilir).</summary>
         static Material Flat(string name, Color c, float smooth)
@@ -689,6 +720,8 @@ namespace CityRise.Interior
             bool sconces = look != null ? look.Has("aplik") : (id == "kafe" || id == "firin");
             for (int i = 0; i < gaps.Count; i++)
             {
+                // Kafede ilk boşluğa duvar menüsü (saat ve apliklerden önce).
+                if (style.wallMenu && i == 0) { WallMenuBoard(gaps[i], i); continue; }
                 if (clockWanted && !clock && i == gaps.Count / 2) { WallItem("ph/wall_clock", true, gaps[i], WindowY, 0.7f); clock = true; continue; }
                 if (id == "eczane" && i == 0) continue;
                 if (sconces && i % 2 == 0) WallItem("ph/industrial_wall_lamp", true, gaps[i], WindowY, 0.45f);
@@ -711,7 +744,8 @@ namespace CityRise.Interior
                     if (placed < want && IsFree(spot.x, spot.y, 0.6f)) { Place("ph/potted_plant_04", spot.x, spot.y, Left, 0f, 2.4f); placed++; }
             }
             // Kilim: girişte, yürüme yolunda.
-            if (D("hali") && IsFree(0.2f, -HalfD + 1.5f, 0.3f, people: false)) Rug(new Vector3(0.2f, 0, -HalfD + 1.5f), new Vector2(Mathf.Min(3.2f, size.x - 2.4f), 1.7f));
+            if (D("hali") && IsFree(0.2f, -HalfD + 1.5f, 0.3f, people: false))
+                Rug(new Vector3(0.2f, 0, -HalfD + 1.5f), style.persianRug ? new Vector2(Mathf.Min(3.4f, size.x - 2.4f), 2.2f) : new Vector2(Mathf.Min(3.2f, size.x - 2.4f), 1.7f));
             // Kara tahta menü: yeme-içme dükkanları, girişe yakın.
             if (D("menu") && (id == "kafe" || id == "firin" || id == "simit_bufesi" || id == "manav"))
                 foreach (var spot in new[] { new Vector2(HalfW - 0.8f, -HalfD + 2.2f), new Vector2(-HalfW + 0.7f, -HalfD + 1.6f), new Vector2(0.5f - HalfW * 0.3f, -HalfD + 0.7f) })
@@ -729,6 +763,99 @@ namespace CityRise.Interior
         static Material kilimMat;
 
         /// <summary>Yere serili kilim (doku kodla üretilir: kenar şeridi ve baklava desenleri).</summary>
+        /// <summary>Duvarda asılı kara tahta menü: ahşap çerçeve, başlık ve tebeşir satırları.</summary>
+        void WallMenuBoard(float x, int index)
+        {
+            const float w = 1.25f, h = 0.85f;
+            var basePos = new Vector3(x, WindowY - 0.05f, HalfD);
+            Box("MenuCerceve", basePos + Front * 0.03f, new Vector3(w + 0.1f, h + 0.1f, 0.05f), Flat("MenuCerceve", new Color(0.24f, 0.15f, 0.09f), 0.4f));
+            Box("MenuTahta", basePos + Front * 0.058f, new Vector3(w, h, 0.01f), Flat("KaraTahta", new Color(0.09f, 0.1f, 0.1f), 0.15f));
+            var chalk = Flat("Tebesir", new Color(0.88f, 0.86f, 0.8f), 0.1f);
+            // Başlık.
+            var title = new GameObject("MenuBaslik");
+            title.transform.SetParent(root, false);
+            title.transform.localPosition = basePos + Front * 0.07f + Vector3.up * (h * 0.36f);
+            title.transform.localRotation = Quaternion.LookRotation(Back);
+            var tm = title.AddComponent<TextMesh>();
+            tm.text = "MENÜ";
+            tm.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            tm.fontSize = 60;
+            tm.characterSize = 0.02f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.fontStyle = FontStyle.Bold;
+            tm.color = new Color(0.95f, 0.93f, 0.86f);
+            title.GetComponent<MeshRenderer>().sharedMaterial = tm.font.material;
+            // Tebeşir satırları: sol ürün adı, sağ fiyat.
+            var rnd = new System.Random(index * 7 + 3);
+            for (int k = 0; k < 7; k++)
+            {
+                float y = h * 0.2f - k * 0.085f;
+                float len = 0.35f + (float)rnd.NextDouble() * 0.35f;
+                Box("MenuSatir", basePos + Front * 0.065f + new Vector3(-w * 0.42f + len * 0.5f, y, 0), new Vector3(len, 0.018f, 0.004f), chalk);
+                Box("MenuFiyat", basePos + Front * 0.065f + new Vector3(w * 0.38f, y, 0), new Vector3(0.1f, 0.018f, 0.004f), chalk);
+            }
+        }
+
+        static Material persianMat;
+
+        /// <summary>İran halısı: koyu kırmızı zemin, ortada madalyon, köşe motifleri, çok şeritli bordür, saçak.</summary>
+        static Material PersianMaterial()
+        {
+            if (persianMat != null) return persianMat;
+            const int W = 384, H = 256;
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "IranHalisi" };
+            var field = new Color(0.5f, 0.09f, 0.08f);
+            var navy = new Color(0.1f, 0.13f, 0.26f);
+            var cream = new Color(0.9f, 0.82f, 0.64f);
+            var gold = new Color(0.78f, 0.55f, 0.2f);
+            var rose = new Color(0.72f, 0.3f, 0.25f);
+            var px = new Color[W * H];
+            for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                Color c;
+                int edge = Mathf.Min(Mathf.Min(x, W - 1 - x), Mathf.Min(y, H - 1 - y));
+                bool fringe = x < 6 || x > W - 7;
+                float u = (x - W * 0.5f) / (W * 0.5f), v = (y - H * 0.5f) / (H * 0.5f);
+                if (fringe) c = ((y / 3) % 2 == 0) ? cream : cream * 0.85f;
+                else if (edge < 10) c = navy;
+                else if (edge < 13) c = gold;
+                else if (edge < 28)
+                {
+                    // Bordürde tekrar eden çiçek motifi.
+                    float t = (x + y) * 0.25f;
+                    c = Mathf.Sin(t) * Mathf.Sin((x - y) * 0.25f) > 0.3f ? cream : navy;
+                }
+                else if (edge < 31) c = gold;
+                else
+                {
+                    // Orta madalyon (baklava) ve köşe çeyrekleri.
+                    float d = Mathf.Abs(u) * 1.0f + Mathf.Abs(v) * 1.35f;
+                    float corner = Mathf.Min((1f - Mathf.Abs(u)) * 1f + (1f - Mathf.Abs(v)) * 1.35f, 9f);
+                    if (d < 0.12f) c = gold;
+                    else if (d < 0.22f) c = navy;
+                    else if (d < 0.42f) c = Mathf.Sin(d * 60f) > 0 ? rose : cream;
+                    else if (d < 0.48f) c = navy;
+                    else if (corner < 0.55f) c = navy;
+                    else if (corner < 0.62f) c = gold;
+                    else
+                    {
+                        // Zeminde küçük süs desenleri.
+                        float m = Mathf.Sin(x * 0.35f) * Mathf.Sin(y * 0.35f);
+                        c = m > 0.75f ? rose : field;
+                    }
+                }
+                float n = (Mathf.PerlinNoise(x * 0.4f, y * 0.4f) - 0.5f) * 0.07f;
+                px[y * W + x] = new Color(c.r + n, c.g + n, c.b + n, 1f);
+            }
+            tex.SetPixels(px);
+            tex.Apply(true);
+            persianMat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "IranHalisi" };
+            persianMat.SetTexture("_BaseMap", tex);
+            persianMat.SetFloat("_Smoothness", 0.05f);
+            return persianMat;
+        }
+
         void Rug(Vector3 center, Vector2 sizeM)
         {
             if (kilimMat == null)
@@ -773,6 +900,7 @@ namespace CityRise.Interior
             quad.transform.localPosition = center + Vector3.up * 0.006f;
             quad.transform.localRotation = Quaternion.Euler(90, 0, 0);
             quad.transform.localScale = new Vector3(sizeM.x, sizeM.y, 1f);
+            if (style.persianRug) { quad.GetComponent<Renderer>().sharedMaterial = PersianMaterial(); quad.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off; return; }
             var r = quad.GetComponent<Renderer>();
             r.sharedMaterial = kilimMat;
             r.shadowCastingMode = ShadowCastingMode.Off;
@@ -809,8 +937,8 @@ namespace CityRise.Interior
                 HangingLamp(go.transform.localPosition.x, go.transform.localPosition.z);
                 var l = go.AddComponent<Light>();
                 l.type = LightType.Point;
-                l.color = new Color(1f, 0.9f, 0.78f);
-                l.intensity = 4f;
+                l.color = style.warm ? new Color(1f, 0.78f, 0.52f) : new Color(1f, 0.9f, 0.78f);
+                l.intensity = style.warm ? 5.5f : 4f;
                 l.range = Mathf.Max(size.x, size.y) * 0.75f;
                 l.shadows = LightShadows.None;
             }

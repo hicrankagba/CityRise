@@ -111,7 +111,7 @@ namespace CityRise.Game
             coinLayer.SetAsFirstSibling();
 
             // Sol üst: seviye rozeti, seviye/aşama yazısı ve XP çubuğu.
-            var levelPanel = UIKit.Box("SeviyePaneli", root, UIKit.Panel).rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -24), new Vector2(470, 118));
+            var levelPanel = GlassBox("SeviyePaneli", root, UIKit.Panel).rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -24), new Vector2(470, 118));
             var badge = UIKit.Box("Rozet", levelPanel, UIKit.Accent, UIKit.Circle).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(92, 92));
             levelNumber = UIKit.Label("Numara", badge, "1", 46, UIKit.TextDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             levelNumber.rectTransform.Stretch();
@@ -127,7 +127,7 @@ namespace CityRise.Game
             xpLabel.rectTransform.Stretch();
 
             // Sağ üst: nakit.
-            var cashPanel = UIKit.Box("NakitPaneli", root, UIKit.Panel).rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -24), new Vector2(340, 88));
+            var cashPanel = GlassBox("NakitPaneli", root, UIKit.Panel).rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -24), new Vector2(340, 88));
             var coin = UIKit.Box("Simge", cashPanel, UIKit.Accent, UIKit.Circle).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(60, 60));
             UIKit.Label("Dolar", coin, "$", 38, UIKit.TextDark, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform.Stretch();
             cashLabel = UIKit.Label("Nakit", cashPanel, "", 40, Color.white, TextAnchor.MiddleRight, FontStyle.Bold);
@@ -201,7 +201,7 @@ namespace CityRise.Game
         void BuildInteriorBar()
         {
             interiorBar = UIKit.Rect("IcGorunum", root).Stretch();
-            var title = UIKit.Box("Baslik", interiorBar, UIKit.Panel).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(640, 118));
+            var title = GlassBox("Baslik", interiorBar, UIKit.Panel).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(640, 118));
             interiorTitle = UIKit.Label("Ad", title, "", 40, Color.white, TextAnchor.UpperCenter, FontStyle.Bold);
             interiorTitle.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(600, 54));
             interiorInfo = UIKit.Label("Bilgi", title, "", 26, new Color(1, 1, 1, 0.8f), TextAnchor.UpperCenter);
@@ -276,6 +276,7 @@ namespace CityRise.Game
                     return;
                 }
                 interiorInfo.text = Loc.T("interior.owner", Loc.Money(neighborDef.NetPerHour));
+                interiorInfo.color = new Color(1f, 0.62f, 0.42f);
                 var check = eco.CanAcquire(interiorPlot);
                 long price = eco.AcquirePrice(interiorPlot);
                 buyButton.SetText(check == CityEconomy.BuildCheck.LevelTooLow ? Loc.T("buy.locked", neighborDef.requiredLevel)
@@ -581,6 +582,14 @@ namespace CityRise.Game
                 }
                 OrderButtons(card, b, p, cw);
             }
+        }
+
+        /// <summary>Cam panel: yarı saydam kutu ve çevresinde ince açık kenar.</summary>
+        static Image GlassBox(string name, Transform parent, Color color)
+        {
+            var img = UIKit.Box(name, parent, color);
+            Glass(img.gameObject, 0.55f);
+            return img;
         }
 
         /// <summary>Yarı saydam zemin üstünde okunurluk için yazıya hafif gölge.</summary>

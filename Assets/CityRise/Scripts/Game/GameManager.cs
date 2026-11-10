@@ -433,7 +433,7 @@ namespace CityRise.Game
             ctrl.yaw = 42f;
             BuildInterior(plot, businessId, level);
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.07f, 0.08f, 0.11f);
+            cam.backgroundColor = new Color(0.22f, 0.25f, 0.31f);
             RenderSettings.fog = false;
             if (CityRise.Life.DayNightCycle.Instance != null) CityRise.Life.DayNightCycle.Instance.InteriorOpen = true;
             hud.EnterInterior(plot, owned, businessId, level);
@@ -526,7 +526,7 @@ namespace CityRise.Game
             float radius = b.extents.magnitude;
             float vHalf = cam.fieldOfView * 0.5f * Mathf.Deg2Rad * 0.74f;
             float hHalf = Mathf.Atan(Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect) * 0.92f;
-            float d = radius / Mathf.Sin(Mathf.Min(vHalf, hHalf)) * 0.76f;
+            float d = radius / Mathf.Sin(Mathf.Min(vHalf, hHalf)) * 0.66f;
             ctrl.transform.position = b.center;
             interiorFocus = b.center;
             ctrl.distance = d;

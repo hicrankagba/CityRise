@@ -292,7 +292,10 @@ namespace CityRise.Interior
             Box("ArkaDuvar", new Vector3(0, WallHeight * 0.5f, HalfD + t * 0.5f), new Vector3(w + 2 * t, WallHeight, t), wallMat);
             Box("SagDuvar", new Vector3(HalfW + t * 0.5f, WallHeight * 0.5f, 0), new Vector3(t, WallHeight, d), wallMat);
             // Lambri (duvarın alt bandı), üstünde ince çıta ve süpürgelik.
-            var panel = style.brickWainscot && lib.wallBrick != null ? lib.wallBrick : Flat("Lambri", style.wainscot, 0.35f);
+            var panel = style.brickWainscot && lib.wallBrick != null ? lib.wallBrick
+                : style.woodWainscot && lib.floorPlanks != null ? Tinted(lib.floorPlanks, Color.Lerp(Color.white, style.wainscot, 0.35f))
+                : style.tileWainscot && lib.floorTiles != null ? Tinted(lib.floorTiles, new Color(1.05f, 1.05f, 1.05f))
+                : Flat("Lambri", style.wainscot, 0.35f);
             var trim = Flat("Cita", style.trim, 0.45f);
             Box("ArkaLambri", new Vector3(0, WainscotHeight * 0.5f, HalfD - 0.012f), new Vector3(w, WainscotHeight, 0.025f), panel);
             Box("SagLambri", new Vector3(HalfW - 0.012f, WainscotHeight * 0.5f, 0), new Vector3(0.025f, WainscotHeight, d), panel);
@@ -400,6 +403,10 @@ namespace CityRise.Interior
             public string lamp = "ph/modern_ceiling_lamp_01";
             /// <summary>Duvarın alt bandı açık tuğla (kafe havası); yükseklik metre.</summary>
             public bool brickWainscot;
+            /// <summary>Alt bant ahşap kaplama (manav, berber) ya da beyaz fayans (kasap, eczane, market).</summary>
+            public bool woodWainscot, tileWainscot;
+            /// <summary>Ferah beyaz ışık (market, eczane, kasap).</summary>
+            public bool cool;
             public float wainscotHeight = 1.0f;
             /// <summary>Sıcak, loş ışık (kafe).</summary>
             public bool warm;
@@ -425,34 +432,50 @@ namespace CityRise.Interior
                     break;
                 case "firin":
                 case "simit_bufesi":
-                    s.floor = FloorKind.Planks; s.wall = new Color(1f, 0.9f, 0.74f);
-                    s.wainscot = new Color(0.62f, 0.42f, 0.26f); s.lamp = "ph/hanging_industrial_lamp";
+                    // Sıcak fırın havası: tuğla alt duvar, ahşap zemin, sarı ışık, duvarda menü, ışıklı tabela.
+                    s.floor = FloorKind.Planks; s.wall = new Color(0.98f, 0.88f, 0.72f);
+                    s.wainscot = new Color(0.62f, 0.42f, 0.26f); s.trim = new Color(0.35f, 0.22f, 0.13f);
+                    s.frame = new Color(0.3f, 0.2f, 0.12f); s.lamp = "ph/hanging_industrial_lamp";
+                    s.brickWainscot = true; s.wainscotHeight = 1.1f; s.warm = true; s.wallMenu = true;
                     break;
                 case "berber":
-                    s.floor = FloorKind.Parquet; s.wall = new Color(0.82f, 0.87f, 0.9f);
-                    s.wainscot = new Color(0.95f, 0.95f, 0.93f); s.trim = new Color(0.25f, 0.27f, 0.3f);
+                    // Klasik berber: koyu ahşap alt duvar, açık mavi-gri duvar, parke.
+                    s.floor = FloorKind.Parquet; s.wall = new Color(0.8f, 0.86f, 0.9f);
+                    s.wainscot = new Color(0.35f, 0.22f, 0.14f); s.trim = new Color(0.2f, 0.13f, 0.08f);
+                    s.frame = new Color(0.2f, 0.13f, 0.08f);
+                    s.woodWainscot = true; s.wainscotHeight = 1.2f;
                     break;
                 case "eczane":
-                    s.wall = new Color(0.97f, 0.98f, 0.97f); s.wainscot = new Color(0.62f, 0.83f, 0.74f);
-                    s.trim = new Color(0.85f, 0.87f, 0.86f);
+                    // Temiz eczane: beyaz fayans, yeşil çıta, ferah beyaz ışık.
+                    s.floor = FloorKind.Marble; s.wall = new Color(0.97f, 0.98f, 0.97f);
+                    s.wainscot = new Color(0.62f, 0.83f, 0.74f); s.trim = new Color(0.2f, 0.62f, 0.4f);
+                    s.tileWainscot = true; s.wainscotHeight = 1.3f; s.cool = true;
                     break;
                 case "kasap":
+                    // Kasap: beyaz fayans (yüksek), kırmızı çıta, ferah ışık.
                     s.wall = new Color(0.97f, 0.96f, 0.94f); s.wainscot = new Color(0.86f, 0.3f, 0.26f);
-                    s.trim = new Color(0.6f, 0.15f, 0.13f);
+                    s.trim = new Color(0.7f, 0.15f, 0.13f);
+                    s.tileWainscot = true; s.wainscotHeight = 1.6f; s.cool = true;
                     break;
                 case "manav":
-                    s.floor = FloorKind.Planks; s.wall = new Color(0.93f, 0.96f, 0.84f);
-                    s.wainscot = new Color(0.4f, 0.55f, 0.3f); s.trim = new Color(0.28f, 0.38f, 0.2f);
+                    // Manav: ahşap kaplama, yeşil duvar, sıcak ışık, duvarda menü (günün fiyatları).
+                    s.floor = FloorKind.Planks; s.wall = new Color(0.9f, 0.95f, 0.8f);
+                    s.wainscot = new Color(0.55f, 0.4f, 0.25f); s.trim = new Color(0.28f, 0.42f, 0.2f);
+                    s.frame = new Color(0.3f, 0.42f, 0.22f);
+                    s.woodWainscot = true; s.wainscotHeight = 1.1f; s.wallMenu = true;
                     break;
                 case "belediye":
                     s.floor = FloorKind.Parquet; s.wall = new Color(0.94f, 0.92f, 0.88f);
                     s.wainscot = new Color(0.45f, 0.3f, 0.2f);
+                    s.woodWainscot = true; s.wainscotHeight = 1.1f;
                     break;
                 case "market":
                 case "supermarket":
                 case "bakkal":
-                    s.wall = new Color(0.97f, 0.96f, 0.92f); s.wainscot = new Color(0.3f, 0.45f, 0.65f);
-                    s.trim = new Color(0.2f, 0.3f, 0.45f);
+                    // Ferah market: beyaz duvar, fayans alt bant, mavi çıta, beyaz ışık.
+                    s.wall = new Color(0.98f, 0.98f, 0.96f); s.wainscot = new Color(0.3f, 0.45f, 0.65f);
+                    s.trim = new Color(0.2f, 0.4f, 0.7f);
+                    s.tileWainscot = true; s.wainscotHeight = 1.0f; s.cool = true;
                     break;
             }
             return s;
@@ -937,8 +960,8 @@ namespace CityRise.Interior
                 HangingLamp(go.transform.localPosition.x, go.transform.localPosition.z);
                 var l = go.AddComponent<Light>();
                 l.type = LightType.Point;
-                l.color = style.warm ? new Color(1f, 0.78f, 0.52f) : new Color(1f, 0.9f, 0.78f);
-                l.intensity = style.warm ? 5.5f : 4f;
+                l.color = style.warm ? new Color(1f, 0.78f, 0.52f) : style.cool ? new Color(0.95f, 0.97f, 1f) : new Color(1f, 0.9f, 0.78f);
+                l.intensity = style.warm ? 5.5f : style.cool ? 5.5f : 4f;
                 l.range = Mathf.Max(size.x, size.y) * 0.75f;
                 l.shadows = LightShadows.None;
             }

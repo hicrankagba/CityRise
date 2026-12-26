@@ -36,63 +36,19 @@ namespace CityRise.EditorTools
 
         // ------------------------------------------------------------ Kimlik: ne dükkanı olduğu uzaktan belli olsun
 
-        /// <summary>Çatıdaki dev ürün: fırında kruvasan, manavda elma, kafede kahve fincanı, markette alışveriş arabası...</summary>
-        static string RoofModel(string id)
-        {
-            switch (id)
-            {
-                case "simit_bufesi": return "gen/simit";
-                case "firin": return "ph/croissant";
-                case "manav": return "ph/food_apple_01";
-                case "kasap": return "food/whole-ham";
-                case "kafe": return "food/cup-coffee";
-                case "bakkal": return "mm/shopping-basket";
-                case "market":
-                case "supermarket": return "mm/shopping-cart";
-                case "eczane": return null;
-                case "berber": return null;
-                default: return null;
-            }
-        }
-
         /// <summary>
-        /// İşletmeyi uzaktan tanıtan parçalar: çatıda kaide üstünde dev ürün (ışıklı), fırında tuğla baca,
-        /// berberde kapı yanında dönen direk ve çatıda dev direk, eczanede cepheden taşan ışıklı yeşil haç.
+        /// İşletmeyi uzaktan tanıtan parçalar: fırında tuğla baca,
+        /// berberde kapı yanında direk, eczanede cepheden taşan ışıklı yeşil haç.
         /// </summary>
-        static void Identity(Transform root, float W, float D, float H, string id, Materials m)
+        static void Identity(Transform root, float W, float D, float H, string id, Materials m, bool roofParts)
         {
             float hw = W * 0.5f, hd = D * 0.5f;
             var roofFront = new Vector3(0, H, hd - Mathf.Min(1.6f, D * 0.3f));
-            float iconSize = Mathf.Clamp(W * 0.52f, 2.6f, 4.6f);
-            string key = RoofModel(id);
-            if (key != null && ModelFor != null)
-            {
-                var prefab = ModelFor(key);
-                if (prefab != null)
-                {
-                    // Kaide: koyu kutu ve üst kenarında ışık şeridi.
-                    Box(root, "Kaide", roofFront + new Vector3(0, 0.25f, 0), new Vector3(iconSize * 0.8f, 0.5f, iconSize * 0.6f), m.trim);
-                    Box(root, "KaideIsigi", roofFront + new Vector3(0, 0.52f, iconSize * 0.3f + 0.01f), new Vector3(iconSize * 0.8f, 0.05f, 0.04f), m.glow);
-                    var icon = Object.Instantiate(prefab, root);
-                    icon.name = "DevUrun";
-                    foreach (var c in icon.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
-                    // Simit dik durur (halkası sokağa bakar); diğerleri hafif dönük.
-                    icon.transform.localRotation = id == "simit_bufesi" ? Quaternion.Euler(90f, 0, 0)
-                        : Quaternion.Euler(0, id == "kafe" ? 200f : id == "manav" ? 20f : 160f, 0);
-                    icon.transform.localPosition = Vector3.zero;
-                    var b = Bounds(icon);
-                    float big = Mathf.Max(b.size.x, b.size.y, b.size.z);
-                    if (big > 0.0001f) icon.transform.localScale *= iconSize / big;
-                    b = Bounds(icon);
-                    // Kaidenin üstüne otur, ortala.
-                    var target = root.TransformPoint(roofFront + new Vector3(0, 0.55f, 0));
-                    icon.transform.position += new Vector3(target.x - b.center.x, target.y - b.min.y, target.z - b.center.z);
-                }
-            }
             switch (id)
             {
                 case "firin":
                 {
+                    if (!roofParts) break;
                     // Tuğla fırın bacası.
                     var p = new Vector3(-hw + 0.9f, H, -hd + 1.0f);
                     Box(root, "FirinBacasi", p + new Vector3(0, 1.3f, 0), new Vector3(0.9f, 2.6f, 0.9f), m.wall);
@@ -102,7 +58,6 @@ namespace CityRise.EditorTools
                 case "berber":
                 {
                     BarberPole(root, new Vector3(-hw + 0.75f, 0, hd + 0.35f), 2.4f, 0.14f);
-                    BarberPole(root, roofFront + new Vector3(0, 0, 0), 3.2f, 0.45f);
                     break;
                 }
                 case "eczane":
@@ -111,13 +66,10 @@ namespace CityRise.EditorTools
                     var green = ProductMat(new Color(0.1f, 0.8f, 0.35f));
                     green.EnableKeyword("_EMISSION");
                     green.SetColor("_EmissionColor", new Color(0.1f, 0.8f, 0.35f) * 1.4f);
-                    var blade = new Vector3(hw + 0.55f, 3.9f, hd - 0.4f);
-                    Box(root, "HacKolu", blade + new Vector3(-0.35f, 0, 0), new Vector3(0.7f, 0.08f, 0.08f), m.trim);
+                    var blade = new Vector3(hw - 0.6f, 3.3f, hd + 0.75f);
+                    Box(root, "HacKolu", blade + new Vector3(0.2f, 0, -0.4f), new Vector3(0.08f, 0.08f, 0.6f), m.trim);
                     Box(root, "HacDikey", blade + new Vector3(0.2f, 0, 0), new Vector3(0.12f, 1.0f, 0.34f), green);
                     Box(root, "HacYatay", blade + new Vector3(0.2f, 0, 0), new Vector3(0.12f, 0.34f, 1.0f), green);
-                    Box(root, "CatiHacDikey", roofFront + new Vector3(0, 1.45f, 0), new Vector3(0.75f, 2.5f, 0.3f), green);
-                    Box(root, "CatiHacYatay", roofFront + new Vector3(0, 1.45f, 0), new Vector3(2.5f, 0.75f, 0.3f), green);
-                    Box(root, "CatiHacKaide", roofFront + new Vector3(0, 0.1f, 0), new Vector3(1.4f, 0.2f, 0.8f), m.trim);
                     break;
                 }
             }
@@ -213,7 +165,7 @@ namespace CityRise.EditorTools
                         Box(building, "Masa", new Vector3(x, 0.72f, z), new Vector3(0.75f, 0.05f, 0.75f), m.trim);
                         Box(building, "MasaAyak", new Vector3(x, 0.36f, z), new Vector3(0.07f, 0.72f, 0.07f), m.trim);
                         Box(building, "SemsiyeDirek", new Vector3(x, 1.25f, z), new Vector3(0.05f, 2.5f, 0.05f), m.trim);
-                        Box(building, "Semsiye", new Vector3(x, 2.45f, z), new Vector3(2.0f, 0.08f, 2.0f), ProductMat(id == "kafe" ? new Color(0.15f, 0.45f, 0.3f) : new Color(0.85f, 0.25f, 0.2f)));
+                        Umbrella(building, new Vector3(x, 2.35f, z), ProductMat(id == "kafe" ? new Color(0.13f, 0.27f, 0.2f) : new Color(0.62f, 0.2f, 0.14f)));
                         foreach (float dx in new[] { -0.6f, 0.6f })
                             Box(building, "Tabure", new Vector3(x + dx, 0.24f, z), new Vector3(0.38f, 0.48f, 0.38f), m.wood);
                     }
@@ -224,22 +176,64 @@ namespace CityRise.EditorTools
                         float x = -hw + 0.8f + i * (size.x - 1.6f) / 3f;
                         var colors = Products(id);
                         Box(building, "KasaSehpa", new Vector3(x, 0.3f, z0 - 0.35f), new Vector3(1.0f, 0.6f, 0.6f), m.wood);
-                        Box(building, "Meyve", new Vector3(x, 0.66f, z0 - 0.35f), new Vector3(0.9f, 0.12f, 0.5f), ProductMat(colors[i % colors.Length]));
+                        Fruits(building, new Vector3(x, 0.62f, z0 - 0.35f), ProductMat(colors[i % colors.Length]));
                     }
                     break;
                 case "market":
                 case "supermarket":
                     for (int i = 0; i < 3; i++)
-                        Box(building, "AlisverisArabasi", new Vector3(-hw + 0.8f + i * 0.35f, 0.5f, z0 - 0.2f), new Vector3(0.55f, 0.6f, 0.9f), ProductMat(new Color(0.7f, 0.72f, 0.75f)));
+                        Model(building, "mm/shopping-cart", new Vector3(-hw + 0.8f + i * 0.45f, 0f, z0 - 0.2f), 1.05f, m);
                     break;
                 default:
                     foreach (float x in new[] { -hw + 0.45f, hw - 0.45f })
                     {
-                        Box(building, "Saksi", new Vector3(x, 0.3f, z0 - 0.45f), new Vector3(0.6f, 0.6f, 0.6f), m.stone);
-                        Box(building, "Bitki", new Vector3(x, 0.85f, z0 - 0.45f), new Vector3(0.5f, 0.6f, 0.5f), ProductMat(new Color(0.25f, 0.5f, 0.22f)));
+                        Model(building, "ph/potted_plant_04", new Vector3(x, 0f, z0 - 0.45f), 1.25f, m);
                     }
                     break;
             }
+        }
+
+        /// <summary>Hazır modeli zemine oturtur; height: metre olarak boyu.</summary>
+        static void Model(Transform root, string key, Vector3 pos, float height, Materials m)
+        {
+            var prefab = ModelFor != null ? ModelFor(key) : null;
+            if (prefab == null) return;
+            var go = Object.Instantiate(prefab, root);
+            go.name = "Esya";
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            go.transform.localPosition = Vector3.zero;
+            var b = Bounds(go);
+            if (b.size.y > 0.0001f) go.transform.localScale *= height / b.size.y;
+            b = Bounds(go);
+            var target = root.TransformPoint(pos);
+            go.transform.position += new Vector3(target.x - b.center.x, target.y - b.min.y, target.z - b.center.z);
+        }
+
+        static void TrashCan(Transform root, Vector3 at, Material mat)
+        {
+            var k = new RealBuilding.Kit();
+            k.Pipe(at, at + Vector3.up * 0.8f, 0.25f, 0.3f, mat, 14);
+            k.Pipe(at + Vector3.up * 0.8f, at + Vector3.up * 0.86f, 0.34f, 0.34f, mat, 14);
+            k.Pipe(at + Vector3.up * 0.86f, at + Vector3.up * 0.98f, 0.34f, 0.05f, mat, 14);
+            RealBuilding.Emit(k, "Cop", root);
+        }
+
+        static void Umbrella(Transform root, Vector3 at, Material cloth)
+        {
+            var k = new RealBuilding.Kit();
+            k.Pipe(at, at + Vector3.up * 0.45f, 1.3f, 0.04f, cloth, 8);
+            k.Pipe(at + Vector3.up * 0.44f, at - Vector3.up * 0.01f, 0.04f, 1.29f, cloth, 8);
+            k.Pipe(at - Vector3.up * 0.18f, at, 1.3f, 1.3f, cloth, 8);
+            RealBuilding.Emit(k, "Semsiye", root);
+        }
+
+        static void Fruits(Transform root, Vector3 at, Material mat)
+        {
+            var k = new RealBuilding.Kit();
+            for (int x = 0; x < 6; x++)
+            for (int z = 0; z < 4; z++)
+                k.Ball(at + new Vector3(-0.38f + x * 0.15f, 0.06f + ((x + z) % 2) * 0.03f, -0.21f + z * 0.14f), 0.075f, mat);
+            RealBuilding.Emit(k, "Meyve", root);
         }
 
         static readonly Dictionary<Color, Material> productMats = new Dictionary<Color, Material>();
@@ -248,7 +242,7 @@ namespace CityRise.EditorTools
         /// <summary>Model anahtarından ("ph/croissant", "food/donut", "mm/shopping-cart") prefab veren işlev (TownBuilder sağlar).</summary>
         public static System.Func<string, GameObject> ModelFor;
 
-        public static GameObject Build(Transform parent, string name, Vector3 position, Quaternion rotation, Vector2 size, float height, string id, Materials m)
+        public static GameObject Build(Transform parent, string name, Vector3 position, Quaternion rotation, Vector2 size, float height, string id, Materials m, bool roof = true)
         {
             var root = new GameObject(name).transform;
             root.SetParent(parent, false);
@@ -270,14 +264,17 @@ namespace CityRise.EditorTools
             Box(root, "OnSolAyak", new Vector3(-hw + pil * 0.5f, H * 0.5f, hd - t * 0.5f), new Vector3(pil, H, t), m.wall);
             Box(root, "OnSagAyak", new Vector3(hw - pil * 0.5f, H * 0.5f, hd - t * 0.5f), new Vector3(pil, H, t), m.wall);
             Box(root, "OnUstDuvar", new Vector3(0, (glassTop + H) * 0.5f, hd - t * 0.5f), new Vector3(W, H - glassTop, t), m.wall);
+            if (roof)
+            {
             Box(root, "Cati", new Vector3(0, H - 0.6f, 0), new Vector3(W - 2 * t, 0.12f, D - 2 * t), m.trim);
             // Parapet şapkası ve köşe kaplamaları.
             Box(root, "Sapka", new Vector3(0, H + 0.05f, 0), new Vector3(W + 0.18f, 0.12f, D + 0.18f), m.trim);
             Box(root, "SapkaIc", new Vector3(0, H - 0.02f, 0), new Vector3(W - 0.5f, 0.06f, D - 0.5f), m.stone);
+            }
             Box(root, "Kaide", new Vector3(0, plinth * 0.5f, hd - t * 0.5f + 0.03f), new Vector3(W + 0.06f, plinth, t + 0.06f), m.stone);
             // Çatıda klima ve havalandırma kutuları.
-            Box(root, "Klima", new Vector3(hw * 0.45f, H + 0.45f, -hd * 0.35f), new Vector3(1.2f, 0.8f, 0.9f), m.stone);
-            Box(root, "Baca", new Vector3(-hw * 0.5f, H + 0.35f, -hd * 0.5f), new Vector3(0.5f, 0.6f, 0.5f), m.trim);
+            if (roof) Box(root, "Klima", new Vector3(hw * 0.45f, H + 0.45f, -hd * 0.35f), new Vector3(1.2f, 0.8f, 0.9f), m.stone);
+            if (roof) Box(root, "Baca", new Vector3(-hw * 0.5f, H + 0.35f, -hd * 0.5f), new Vector3(0.5f, 0.6f, 0.5f), m.trim);
 
             // Vitrin: ön cephe boyunca cam, dikmeler, kapı.
             float gx0 = -hw + pil, gx1 = hw - pil, gw = gx1 - gx0;
@@ -335,7 +332,7 @@ namespace CityRise.EditorTools
             // Arka ve yan cephelerde pencereler (gece yanar) ve arka kapı: arkadan bakınca da dükkan görünsün.
             BackFacade(root, W, D, H, m);
             Interior(root, W, D, id, m);
-            Identity(root, W, D, H, id, m);
+            Identity(root, W, D, H, id, m, roof);
             foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.isStatic = true;
             return root.gameObject;
         }
@@ -377,10 +374,10 @@ namespace CityRise.EditorTools
             Box(root, "ArkaLamba", new Vector3(doorX, 2.7f, -hd - 0.06f), new Vector3(0.25f, 0.15f, 0.12f), m.glow);
             foreach (float sx in new[] { -1f, 1f })
                 Box(root, "YagmurBorusu", new Vector3(sx * (hw - 0.12f), H * 0.5f, -hd - 0.08f), new Vector3(0.1f, H, 0.1f), m.stone);
-            if (W > 4.5f)
+            if (W > 9f)
                 Box(root, "DuvarKlimasi", new Vector3(hw - 0.9f, Mathf.Min(H - 0.7f, bandTopY + 0.55f), -hd - 0.25f), new Vector3(0.9f, 0.6f, 0.45f), m.interiorWall);
-            Box(root, "CopKutusu", new Vector3(doorX + 1.2f, 0.55f, -hd - 0.5f), new Vector3(0.7f, 1.1f, 0.7f), ProductMat(new Color(0.2f, 0.42f, 0.25f)));
-            Box(root, "CopKutusu", new Vector3(doorX + 2.0f, 0.55f, -hd - 0.5f), new Vector3(0.7f, 1.1f, 0.7f), ProductMat(new Color(0.25f, 0.3f, 0.45f)));
+            TrashCan(root, new Vector3(doorX + 1.2f, 0f, -hd - 0.5f), m.trim);
+            TrashCan(root, new Vector3(doorX + 2.0f, 0f, -hd - 0.5f), m.trim);
             // Duvar dibinde taş kaide (arka ve yanlar).
             Box(root, "KaideArka", new Vector3(0, 0.25f, -hd - 0.02f), new Vector3(W + 0.04f, 0.5f, 0.06f), m.stone);
             Box(root, "KaideSol", new Vector3(-hw - 0.02f, 0.25f, 0), new Vector3(0.06f, 0.5f, D + 0.04f), m.stone);

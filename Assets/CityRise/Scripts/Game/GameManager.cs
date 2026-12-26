@@ -133,6 +133,7 @@ namespace CityRise.Game
             };
             Economy.StageUnlocked += (stage, blocks) => { town.stage = stage; ApplyStage(stage, blocks); };
 
+            gameObject.AddComponent<Sfx>().Init(this);
             hud = gameObject.AddComponent<GameHud>();
             hud.Init(this);
             gameObject.AddComponent<TutorialGuide>().Init(this, hud, hud.Root);
@@ -148,6 +149,8 @@ namespace CityRise.Game
             }
             // Eski kayıtlar: stok sistemi gelmeden kurulan dükkanlara bir kez başlangıç stoğu (çevrimdışı satıştan sonra).
             Economy.MigrateStock();
+            // Günlük ödül rehber bittikten sonra başlar (ilk dakikalarda pencere yığılmasın).
+            if (profile.tutorialDone && Economy.DailyReady) hud.QueueDaily();
         }
 
         void Update()
@@ -173,6 +176,7 @@ namespace CityRise.Game
 
         public void Save()
         {
+            if (resetting) return;
             saveTimer = 0;
             Economy?.profile.Save();
         }
@@ -417,7 +421,7 @@ namespace CityRise.Game
         IEnumerator OpenInteriorRoutine(Plot plot, OwnedBusiness owned, string businessId, int level)
         {
             transitioning = true;
-            yield return ZoomTo(CoinAnchor(plot) - Vector3.up * 10f, 26f, 0.35f);
+            yield return ZoomTo(CoinAnchor(plot) - Vector3.up * (CoinHeight - 3f), 26f, 0.35f);
             yield return hud.Fade(1f, 0.2f);
 
             var ctrl = cameraController;
@@ -564,10 +568,23 @@ namespace CityRise.Game
         public Vector3 CoinAnchor(Plot plot)
         {
             var g = town.Grid;
-            return g.RectCenter(plot.cells) + Vector3.up * 13f;
+            return g.RectCenter(plot.cells) + Vector3.up * CoinHeight;
         }
 
+        /// <summary>Para simgesinin yerden yüksekliği (daireli binaların çatısı hizası).</summary>
+        const float CoinHeight = 15f;
+
         public Camera ActiveCamera => cameraController != null ? cameraController.cam : Camera.main;
+
+        bool resetting;
+
+        /// <summary>Ayarlar > Yeni oyun: kaydı siler ve sahneyi baştan yükler.</summary>
+        public void StartNewGame()
+        {
+            resetting = true;
+            PlayerProfile.Delete();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+        }
 
         /// <summary>Geliştirme için: kaydı silip oyunu baştan başlatır.</summary>
         [ContextMenu("Kaydı Sil")]

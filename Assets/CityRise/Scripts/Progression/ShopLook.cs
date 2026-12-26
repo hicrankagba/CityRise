@@ -144,12 +144,12 @@ namespace CityRise.Progression
         /// <summary>Tente: color = şerit rengi, color2 = ara şerit.</summary>
         public static readonly Option[] Awnings =
         {
-            new Option("Kırmızı", new Color(0.78f, 0.14f, 0.12f), 400),
-            new Option("Yeşil", new Color(0.15f, 0.5f, 0.28f), 400),
-            new Option("Mavi", new Color(0.15f, 0.35f, 0.7f), 400),
-            new Option("Turuncu", new Color(0.95f, 0.5f, 0.12f), 400),
+            new Option("Kırmızı", new Color(0.52f, 0.11f, 0.1f), 400),
+            new Option("Yeşil", new Color(0.11f, 0.29f, 0.18f), 400),
+            new Option("Mavi", new Color(0.14f, 0.27f, 0.46f), 400),
+            new Option("Turuncu", new Color(0.74f, 0.36f, 0.12f), 400),
             new Option("Lacivert", new Color(0.12f, 0.18f, 0.35f), 400),
-            new Option("Sarı", new Color(0.98f, 0.8f, 0.2f), 400),
+            new Option("Sarı", new Color(0.8f, 0.6f, 0.2f), 400),
         };
 
         public static readonly DecorItem[] Decor =

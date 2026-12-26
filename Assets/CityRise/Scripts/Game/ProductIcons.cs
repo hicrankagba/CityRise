@@ -24,13 +24,15 @@ namespace CityRise.Game
             var e = lib.Get(modelKey);
             if (e == null || e.prefab == null) return null;
             Setup();
+            // Stüdyo ışıkları yalnızca çekim anında açık: yönlü ışık olduklarından açık kalırlarsa bütün şehri aydınlatırlar.
+            stage.gameObject.SetActive(true);
 
             var go = Object.Instantiate(e.prefab, stage);
             go.transform.localScale = Vector3.one * e.scale;
             go.transform.localRotation = Quaternion.Euler(0, 35f, 0);
             foreach (var tr in go.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = Layer;
             var rs = go.GetComponentsInChildren<Renderer>();
-            if (rs.Length == 0) { Object.Destroy(go); return null; }
+            if (rs.Length == 0) { Object.DestroyImmediate(go); stage.gameObject.SetActive(false); return null; }
             var b = rs[0].bounds;
             foreach (var r in rs) b.Encapsulate(r.bounds);
             // Model ne boyda olursa olsun kareye sığsın.
@@ -45,6 +47,7 @@ namespace CityRise.Game
             if (RenderPipeline.SupportsRenderRequest(cam, req)) RenderPipeline.SubmitRenderRequest(cam, req);
             else { cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; }
             Object.DestroyImmediate(go);
+            stage.gameObject.SetActive(false);
             cache[modelKey] = rt;
             return rt;
         }

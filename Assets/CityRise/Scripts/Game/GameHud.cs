@@ -44,7 +44,8 @@ namespace CityRise.Game
         readonly Queue<System.Action> pendingModals = new Queue<System.Action>();
         RectTransform missionPanel, missionList, eventBanner, clockPanel;
         Text clockLabel;
-        Button statsButton;
+        Button statsButton, settingsButton, dailyButton, managerButton;
+        bool missionsDirty;
         Text eventLabel;
         float eventTimer;
         Text missionHeader;
@@ -71,8 +72,9 @@ namespace CityRise.Game
             missions = gm.Missions;
             if (missions != null)
             {
-                missions.Changed += RefreshMissions;
-                eco.Changed += RefreshMissions;
+                // Liste LateUpdate'te yenilenir: parmak basılıyken düğme silinirse dokunuş kaybolur.
+                missions.Changed += () => missionsDirty = true;
+                eco.Changed += () => missionsDirty = true;
                 missions.Completed += d => Toast(Loc.T("mission.done", MissionTitle(d)));
                 missions.Claimed += d => Toast(Loc.T("mission.claimed", Loc.Money(d.rewardCash), d.rewardXp));
                 RefreshMissions();
@@ -112,12 +114,12 @@ namespace CityRise.Game
 
             // Sol üst: seviye rozeti, seviye/aşama yazısı ve XP çubuğu.
             var levelPanel = GlassBox("SeviyePaneli", root, UIKit.Panel).rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -24), new Vector2(470, 118));
-            var badge = UIKit.Box("Rozet", levelPanel, UIKit.Accent, UIKit.Circle).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(92, 92));
+            var badge = UIKit.Box("Rozet", levelPanel, UIKit.Accent, UIKit.Coin).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(92, 92));
             levelNumber = UIKit.Label("Numara", badge, "1", 46, UIKit.TextDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             levelNumber.rectTransform.Stretch();
             levelLabel = UIKit.Label("SeviyeYazi", levelPanel, "", 30, Color.white, TextAnchor.UpperLeft, FontStyle.Bold);
             levelLabel.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(124, -14), new Vector2(330, 40));
-            var bar = UIKit.Box("XPCubugu", levelPanel, new Color(1, 1, 1, 0.15f)).rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(124, 20), new Vector2(326, 34));
+            var bar = UIKit.Box("XPCubugu", levelPanel, BarBack).rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(124, 20), new Vector2(326, 34));
             xpFill = UIKit.Box("Dolu", bar, UIKit.Green);
             xpFill.rectTransform.anchorMin = Vector2.zero;
             xpFill.rectTransform.anchorMax = new Vector2(0, 1);
@@ -128,18 +130,18 @@ namespace CityRise.Game
 
             // Sağ üst: nakit.
             var cashPanel = GlassBox("NakitPaneli", root, UIKit.Panel).rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -24), new Vector2(340, 88));
-            var coin = UIKit.Box("Simge", cashPanel, UIKit.Accent, UIKit.Circle).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(60, 60));
+            var coin = UIKit.Box("Simge", cashPanel, UIKit.Accent, UIKit.Coin).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(60, 60));
             UIKit.Label("Dolar", coin, "$", 38, UIKit.TextDark, TextAnchor.MiddleCenter, FontStyle.Bold).rectTransform.Stretch();
             cashLabel = UIKit.Label("Nakit", cashPanel, "", 40, Color.white, TextAnchor.MiddleRight, FontStyle.Bold);
             cashLabel.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-20, 0), new Vector2(240, 60));
 
             // Sağ üst, nakdin solunda: oyun saati (gün-gece döngüsü varsa).
-            clockPanel = UIKit.Box("Saat", root, UIKit.Panel).rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-384, -24), new Vector2(200, 88));
+            clockPanel = GlassBox("Saat", root, UIKit.Panel).rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-384, -24), new Vector2(200, 88));
             clockLabel = UIKit.Label("Yazi", clockPanel, "", 30, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             clockLabel.rectTransform.Stretch(6);
 
             // Sağ üst, nakdin altında: haftalık etkinlik.
-            var evt = UIKit.Button("Etkinlik", root, "", new Color(0.55f, 0.2f, 0.65f, 0.92f), () =>
+            var evt = UIKit.Button("Etkinlik", root, "", new Color(0.45f, 0.24f, 0.42f), () =>
             {
                 string id = WeeklyEvent.FeaturedBusiness();
                 Toast(Loc.T("event.toast", Loc.T("business." + id), WeeklyEvent.Multiplier));
@@ -162,8 +164,13 @@ namespace CityRise.Game
             statsButton = UIKit.Button("Istatistik", root, Loc.T("stats.button"), UIKit.Panel, ShowStats, 26);
             ((RectTransform)statsButton.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(512, -24), new Vector2(190, 88));
 
+            settingsButton = UIKit.Button("Ayarlar", root, Loc.T("settings.button"), UIKit.Panel, ShowSettings, 26);
+            ((RectTransform)settingsButton.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(714, -24), new Vector2(150, 88));
+            dailyButton = UIKit.Button("GunlukOdul", root, Loc.T("daily.button"), UIKit.Green, ShowDaily, 26);
+            ((RectTransform)dailyButton.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(876, -24), new Vector2(170, 88));
+
             // Sol: görevler (seviye panelinin altında; başlığa dokununca katlanır).
-            missionPanel = UIKit.Box("Gorevler", root, UIKit.Panel).rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -160), new Vector2(470, 60));
+            missionPanel = GlassBox("Gorevler", root, UIKit.Panel).rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -160), new Vector2(470, 60));
             var header = UIKit.Button("Baslik", missionPanel, "", new Color(0, 0, 0, 0), () => { missionsCollapsed = !missionsCollapsed; RefreshMissions(); }, 28);
             ((RectTransform)header.transform).Place(new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(470, 56));
             missionHeader = header.GetComponentInChildren<Text>();
@@ -221,6 +228,8 @@ namespace CityRise.Game
             ((RectTransform)editButton.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(304, 28), new Vector2(220, 100));
             productsButton = UIKit.Button("Urunler", interiorBar, Loc.T("prod.open"), new Color(0.15f, 0.55f, 0.6f), () => OpenProductPanel(), 30);
             ((RectTransform)productsButton.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(540, 28), new Vector2(220, 100));
+            managerButton = UIKit.Button("Mudur", interiorBar, "", new Color(0.75f, 0.42f, 0.2f), ShowManager, 26);
+            ((RectTransform)managerButton.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(776, 28), new Vector2(200, 100));
             BuildEditPanel();
             BuildProductPanel();
             buyButton = UIKit.Button("SatinAl", interiorBar, "", UIKit.Green, () => { if (interiorPlot != null) eco.Acquire(interiorPlot); }, 30);
@@ -265,6 +274,7 @@ namespace CityRise.Game
             upgradeButton.gameObject.SetActive(mine && !editing);
             editButton.gameObject.SetActive(mine && !editing);
             productsButton.gameObject.SetActive(mine && !editing);
+            managerButton.gameObject.SetActive(mine && !editing);
             if (!mine)
             {
                 var neighborDef = eco.catalog.Find(interiorId);
@@ -276,7 +286,7 @@ namespace CityRise.Game
                     return;
                 }
                 interiorInfo.text = Loc.T("interior.owner", Loc.Money(neighborDef.NetPerHour));
-                interiorInfo.color = new Color(1f, 0.62f, 0.42f);
+                interiorInfo.color = new Color(1f, 0.93f, 0.45f);
                 var check = eco.CanAcquire(interiorPlot);
                 long price = eco.AcquirePrice(interiorPlot);
                 buyButton.SetText(check == CityEconomy.BuildCheck.LevelTooLow ? Loc.T("buy.locked", neighborDef.requiredLevel)
@@ -291,10 +301,11 @@ namespace CityRise.Game
             var def = eco.catalog.Find(b.businessId);
             interiorTitle.text = Loc.T("biz.title", Loc.T("business." + b.businessId), b.level);
             int total = b.TotalStock();
-            interiorInfo.text = (total == 0 ? Loc.T("prod.empty.short") : Loc.T("prod.info", total, Mathf.RoundToInt((float)eco.SalesPerHour(b))))
+            interiorInfo.text = (total == 0 ? Loc.T(b.Managed ? "manager.restocking" : "prod.empty.short") : Loc.T("prod.info", total, Mathf.RoundToInt((float)eco.SalesPerHour(b))))
                 + (WeeklyEvent.IncomeMultiplier(b.businessId) > 1 ? "  ·  " + Loc.T("event.short", WeeklyEvent.Multiplier) : "");
-            interiorInfo.color = total == 0 ? new Color(1f, 0.55f, 0.5f) : new Color(1, 1, 1, 0.8f);
-            productsButton.image.color = total == 0 ? new Color(0.85f, 0.25f, 0.2f) : new Color(0.15f, 0.55f, 0.6f);
+            interiorInfo.color = total == 0 && !b.Managed ? new Color(1f, 0.93f, 0.45f) : new Color(1, 1, 1, 0.9f);
+            productsButton.image.color = total == 0 && !b.Managed ? new Color(0.85f, 0.25f, 0.2f) : new Color(0.15f, 0.55f, 0.6f);
+            managerButton.SetText(Loc.T(!b.hasManager ? "manager.hire" : b.managerOn ? "manager.on" : "manager.off"));
             collectButton.SetText(Loc.T("interior.collect", Loc.Money(b.stored)));
             collectButton.interactable = b.stored >= 1;
             bool max = def == null || b.level >= def.maxLevel;
@@ -341,6 +352,9 @@ namespace CityRise.Game
             if (eventTimer <= 0) { eventTimer = 20f; UpdateEvent(); }
             eventBanner.gameObject.SetActive(interiorPlot == null);
             statsButton.gameObject.SetActive(interiorPlot == null);
+            settingsButton.gameObject.SetActive(interiorPlot == null);
+            dailyButton.gameObject.SetActive(interiorPlot == null && eco.profile.tutorialDone && eco.DailyReady);
+            if (missionsDirty && !PointerHeld) { missionsDirty = false; RefreshMissions(); }
             var cycle = CityRise.Life.DayNightCycle.Instance;
             // Dükkan içinde saat gizlenir (başlıkla çakışmasın).
             clockPanel.gameObject.SetActive(cycle != null && interiorPlot == null);
@@ -361,7 +375,7 @@ namespace CityRise.Game
                     Toast(Loc.T("live.hint"));
                 }
                 productRefresh -= Time.unscaledDeltaTime;
-                if (productRefresh <= 0) { productRefresh = 0.5f; RefreshProductPanel(); }
+                if (productRefresh <= 0 && !PointerHeld) { productRefresh = 0.5f; RefreshProductPanel(); }
             }
             else UpdateCoins();
 #if ENABLE_INPUT_SYSTEM
@@ -373,6 +387,20 @@ namespace CityRise.Game
                 else if (game.InInterior) game.CloseInterior();
             }
 #endif
+        }
+
+        /// <summary>Parmak ya da fare basılı mı: düğmeler bu sırada yeniden kurulmaz.</summary>
+        static bool PointerHeld
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                var pointer = UnityEngine.InputSystem.Pointer.current;
+                return pointer != null && pointer.press.isPressed;
+#else
+                return Input.GetMouseButton(0);
+#endif
+            }
         }
 
         /// <summary>Geliri biriken işletmelerin üstünde dokunulabilir para simgesi.</summary>
@@ -407,9 +435,9 @@ namespace CityRise.Game
                         if (ob != null && ob.stored >= 1) eco.Collect(id);
                         else if (ob != null && ob.TotalStock() == 0) { openProductsOnEnter = true; game.OpenInterior(eco.layout.FindPlot(id)); }
                     }, 40);
-                    button.image.sprite = UIKit.Circle;
+                    button.image.sprite = UIKit.Coin;
                     button.image.type = Image.Type.Simple;
-                    button.GetComponentInChildren<Text>().color = UIKit.TextDark;
+                    button.SetTextColor(UIKit.TextDark);
                     ((RectTransform)button.transform).sizeDelta = new Vector2(78, 78);
                     coins[id] = button;
                 }
@@ -418,7 +446,7 @@ namespace CityRise.Game
                 button.image.color = showMoney ? UIKit.Accent : new Color(0.9f, 0.25f, 0.2f);
                 var label = button.GetComponentInChildren<Text>();
                 label.text = showMoney ? "$" : "!";
-                label.color = showMoney ? UIKit.TextDark : Color.white;
+                button.SetTextColor(showMoney ? UIKit.TextDark : Color.white);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(coinLayer, sp, null, out var local);
                 var rt = (RectTransform)button.transform;
                 rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
@@ -452,7 +480,7 @@ namespace CityRise.Game
                 RefreshProductPanel();
             }, 28);
             ((RectTransform)fill.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-196, -12), new Vector2(210, 68));
-            fill.GetComponentInChildren<Text>().color = new Color(0.25f, 0.27f, 0.3f);
+            fill.SetTextColor(new Color(0.25f, 0.27f, 0.3f));
             productInfo = Shadowed(UIKit.Label("Bilgi", productPanel, "", 23, Color.white, TextAnchor.UpperLeft));
             productInfo.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -86), new Vector2(410, 70));
             // Depo: doluluk, "Rafa diz", depoyu büyüt.
@@ -474,7 +502,7 @@ namespace CityRise.Game
             productGrid.anchorMin = Vector2.zero;
             productGrid.anchorMax = Vector2.one;
             productGrid.offsetMin = new Vector2(16, 16);
-            productGrid.offsetMax = new Vector2(-16, -158);
+            productGrid.offsetMax = new Vector2(-16, -172);
             productPanel.gameObject.SetActive(false);
 
             popupLayer = UIKit.Rect("SatisYazilari", root).Stretch();
@@ -482,10 +510,12 @@ namespace CityRise.Game
             eco.SoldOut += b => Toast(Loc.T("prod.soldout", Loc.T("business." + b.businessId)));
             eco.ProductionReady += (b, slot) =>
             {
+                // Müdür kendisi topluyor: bildirime gerek yok.
+                if (b.Managed) return;
                 var p = Products.Find(b.businessId, slot.product);
                 Toast(Loc.T("prod.ready", Loc.T("business." + b.businessId), slot.output, p?.name));
             };
-            eco.DeliveryArrived += (b, p, n) => { if (p != null) Toast(Loc.T("prod.arrived", Loc.T("business." + b.businessId), n, p.name)); };
+            eco.DeliveryArrived += (b, p, n) => { if (p != null && !b.Managed) Toast(Loc.T("prod.arrived", Loc.T("business." + b.businessId), n, p.name)); };
         }
 
         void OpenProductPanel()
@@ -512,12 +542,12 @@ namespace CityRise.Game
             var ingredients = Products.IngredientsFor(b.businessId);
             var list = new List<Product>(ingredients);
             list.AddRange(products);
-            const float cw = 182, ch = 258, gap = 10;
+            const float cw = 176, ch = 284, gap = 10;
             float top = 0;
             if (Products.Produces(b.businessId))
             {
                 MachineStrip(b);
-                top = 78;
+                top = 80;
             }
             for (int i = 0; i < list.Count; i++)
             {
@@ -549,7 +579,7 @@ namespace CityRise.Game
                 {
                     // Hammadde: rafta durmaz; depodaki miktar ve sipariş düğmeleri.
                     Shadowed(UIKit.Label("Depo", card, b.OnTheWay(p.id) > 0 ? Loc.T("prod.depotway", b.DepotCount(p.id), b.OnTheWay(p.id), ArrivalText(b, p.id)) : Loc.T("prod.depotone", b.DepotCount(p.id)), 17, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold))
-                        .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -166), new Vector2(cw - 6, 40));
+                        .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(cw - 6, 46));
                     OrderButtons(card, b, p, cw);
                     continue;
                 }
@@ -561,7 +591,7 @@ namespace CityRise.Game
                 Shadowed(UIKit.Label("Sayi", bar, Loc.T("prod.shelf", count, cap), 17, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold)).rectTransform.Stretch();
                 int way = b.OnTheWay(p.id);
                 Shadowed(UIKit.Label("Depo", card, way > 0 ? Loc.T("prod.depotway", b.DepotCount(p.id), way, ArrivalText(b, p.id)) : Loc.T("prod.depotone", b.DepotCount(p.id)), 18, Color.white, TextAnchor.MiddleCenter))
-                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -194), new Vector2(cw - 4, 22));
+                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -194), new Vector2(cw - 4, 40));
                 if (recipe != null)
                 {
                     // Üretilen ürün: fırına koy.
@@ -585,10 +615,13 @@ namespace CityRise.Game
         }
 
         /// <summary>Cam panel: yarı saydam kutu ve çevresinde ince açık kenar.</summary>
+        /// <summary>İlerleme çubuklarının koyu zemini.</summary>
+        static readonly Color BarBack = new Color(1f, 1f, 1f, 0.16f);
+
         static Image GlassBox(string name, Transform parent, Color color)
         {
             var img = UIKit.Box(name, parent, color);
-            Glass(img.gameObject, 0.55f);
+            Glass(img.gameObject, 0.5f);
             return img;
         }
 
@@ -648,7 +681,7 @@ namespace CityRise.Game
                     RefreshProductPanel();
                 }, 19);
                 ((RectTransform)express.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-6, 8), new Vector2(60, 44));
-                express.GetComponentInChildren<Text>().color = UIKit.TextDark;
+                express.SetTextColor(UIKit.TextDark);
                 express.interactable = canFast;
             }
         }
@@ -659,12 +692,12 @@ namespace CityRise.Game
             int slots = Products.SlotCount(b.level);
             string machine = Products.RecipeFor(b.businessId, Products.For(b.businessId)[0].id)?.machine ?? "";
             var strip = UIKit.Box("Makine", productGrid, new Color(0.85f, 0.45f, 0.15f, 0.25f)).rectTransform
-                .Place(new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(758, 70));
+                .Place(new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(734, 70));
             UIKit.Label("Ad", strip, machine, 20, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(140, 40));
             bool anyReady = false;
             for (int i = 0; i < slots; i++)
             {
-                var slot = UIKit.Box("Goz", strip, new Color(0, 0, 0, 0.3f)).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(150 + i * 104, 0), new Vector2(96, 56));
+                var slot = UIKit.Box("Goz", strip, new Color(0, 0, 0, 0.3f)).rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(140 + i * 104, 0), new Vector2(96, 56));
                 string text = Loc.T("prod.slot.empty");
                 Color col = new Color(1, 1, 1, 0.5f);
                 if (i < b.production.Count)
@@ -831,7 +864,7 @@ namespace CityRise.Game
                 var g = EditGroups[i];
                 bool on = g == editGroup;
                 var tab = UIKit.Button("Sekme", editTabs, Loc.T("edit.tab." + g), on ? UIKit.Accent : new Color(1, 1, 1, 0.12f), () => { editGroup = g; RefreshEditPanel(); }, 24);
-                if (on) tab.GetComponentInChildren<Text>().color = UIKit.TextDark;
+                if (on) tab.SetTextColor(UIKit.TextDark);
                 int row = i / 4, col = i % 4;
                 ((RectTransform)tab.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(col * 178, -row * 66), new Vector2(170, 58));
             }
@@ -1045,7 +1078,7 @@ namespace CityRise.Game
                 var d = missions.Def(p.id);
                 if (d == null) continue;
                 bool done = missions.IsDone(p);
-                var row = UIKit.Box("Gorev", missionList, done ? new Color(0.3f, 0.72f, 0.36f, 0.25f) : new Color(1, 1, 1, 0.08f)).rectTransform;
+                var row = UIKit.Box("Gorev", missionList, done ? new Color(0.22f, 0.58f, 0.36f, 0.55f) : new Color(1, 1, 1, 0.08f)).rectTransform;
                 row.anchorMin = new Vector2(0, 1);
                 row.anchorMax = new Vector2(1, 1);
                 row.pivot = new Vector2(0.5f, 1);
@@ -1065,7 +1098,7 @@ namespace CityRise.Game
                 else
                 {
                     long v = missions.Progress(p);
-                    var bar = UIKit.Box("Cubuk", row, new Color(1, 1, 1, 0.15f)).rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(14, 14), new Vector2(250, 26));
+                    var bar = UIKit.Box("Cubuk", row, BarBack).rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(14, 14), new Vector2(250, 26));
                     var fill = UIKit.Box("Dolu", bar, UIKit.Accent).rectTransform;
                     fill.anchorMin = Vector2.zero;
                     fill.anchorMax = new Vector2(Mathf.Clamp01(v / (float)Mathf.Max(1, d.target)), 1);
@@ -1248,6 +1281,92 @@ namespace CityRise.Game
             UIKit.Label("Baslik", content, Loc.T("level.stage", Loc.Stage(stage)), 40, UIKit.TextDark, TextAnchor.UpperCenter, FontStyle.Bold).rectTransform.Stretch();
             var ok = UIKit.Button("Tamam", content, Loc.T("level.ok"), UIKit.Accent, CloseModal, 36);
             ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(360, 96));
+        }
+
+        // ------------------------------------------------------------ Müdür, günlük ödül, ayarlar
+
+        void ShowManager()
+        {
+            if (interiorBusiness == null) return;
+            var b = interiorBusiness;
+            if (b.hasManager)
+            {
+                eco.ToggleManager(b.plotId);
+                Toast(Loc.T(b.managerOn ? "manager.started" : "manager.stopped"));
+                return;
+            }
+            OpenModal(new Vector2(900, 540), out var content);
+            UIKit.Label("Baslik", content, Loc.T("manager.title"), 46, UIKit.TextDark, TextAnchor.UpperCenter, FontStyle.Bold).rectTransform.Stretch();
+            UIKit.Label("Metin", content, Loc.T("manager.body", Mathf.RoundToInt((float)CityEconomy.ManagerWage * 100)), 29, UIKit.TextDark, TextAnchor.UpperCenter)
+                .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -90), new Vector2(800, 240));
+            long cost = eco.ManagerCost(b);
+            bool levelOk = b.level >= CityEconomy.ManagerMinLevel;
+            bool can = eco.CanHireManager(b);
+            string text = !levelOk ? Loc.T("manager.level", CityEconomy.ManagerMinLevel) : can ? Loc.T("manager.confirm", Loc.Money(cost)) : Loc.T("buy.nocash", Loc.Money(cost));
+            var hire = UIKit.Button("IseAl", content, text, can ? UIKit.Green : UIKit.Grey, () =>
+            {
+                if (!eco.HireManager(b.plotId)) return;
+                Toast(Loc.T("manager.hired"));
+                CloseModal();
+            }, 30);
+            ((RectTransform)hire.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(520, 96));
+            hire.interactable = can;
+        }
+
+        public void QueueDaily() => QueueModal(ShowDaily);
+
+        void ShowDaily()
+        {
+            if (!eco.DailyReady) return;
+            int today = eco.DailyDay;
+            OpenModal(new Vector2(1240, 520), out var content);
+            UIKit.Label("Baslik", content, Loc.T("daily.title"), 46, UIKit.TextDark, TextAnchor.UpperCenter, FontStyle.Bold).rectTransform.Stretch();
+            UIKit.Label("Alt", content, Loc.T("daily.sub"), 25, TextMuted, TextAnchor.UpperCenter)
+                .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -64), new Vector2(1100, 40));
+            const float w = 156, gap = 12;
+            for (int day = 1; day <= CityEconomy.DailyCycle; day++)
+            {
+                bool now = day == today, past = day < today;
+                var tile = UIKit.Box("Gun", content, now ? UIKit.Accent : past ? new Color(0.72f, 0.86f, 0.72f) : Color.white).rectTransform
+                    .Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((day - 4) * (w + gap), -124), new Vector2(w, 180));
+                UIKit.Label("Ad", tile, Loc.T("daily.day", day), 26, UIKit.TextDark, TextAnchor.UpperCenter, FontStyle.Bold)
+                    .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(w - 8, 36));
+                UIKit.Label("Odul", tile, past ? Loc.T("daily.taken") : Loc.Money(eco.DailyReward(day)), past ? 26 : 32, UIKit.TextDark, TextAnchor.MiddleCenter, FontStyle.Bold)
+                    .rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(w - 8, 60));
+            }
+            var claim = UIKit.Button("Al", content, Loc.T("daily.claim", Loc.Money(eco.DailyReward(today))), UIKit.Green, () =>
+            {
+                long got = eco.ClaimDaily();
+                CloseModal();
+                if (got > 0) { Sfx.Play(Sfx.Sound.Coin); Toast(Loc.T("daily.done", Loc.Money(got))); }
+            }, 34);
+            ((RectTransform)claim.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(420, 96));
+        }
+
+        void ShowSettings() => DrawSettings(false);
+
+        /// <summary>confirmReset: "Yeni oyun"a bir kez basıldı, ikinci onay bekleniyor.</summary>
+        void DrawSettings(bool confirmReset)
+        {
+            OpenModal(new Vector2(820, 600), out var content);
+            UIKit.Label("Baslik", content, Loc.T("settings.title"), 46, UIKit.TextDark, TextAnchor.UpperCenter, FontStyle.Bold).rectTransform.Stretch();
+            void Row(string key, bool on, float y, System.Action toggle)
+            {
+                UIKit.Label("Ad", content, Loc.T(key), 34, UIKit.TextDark).rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, y), new Vector2(400, 76));
+                var btn = UIKit.Button("Dugme", content, Loc.T(on ? "edit.on" : "edit.off"), on ? UIKit.Green : UIKit.Grey, () => { toggle(); DrawSettings(false); }, 30);
+                ((RectTransform)btn.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, y), new Vector2(200, 76));
+            }
+            Row("settings.sound", Sfx.SoundOn, -100, () => Sfx.SoundOn = !Sfx.SoundOn);
+            Row("settings.music", Sfx.MusicOn, -196, () => Sfx.MusicOn = !Sfx.MusicOn);
+            if (confirmReset)
+                UIKit.Label("Uyari", content, Loc.T("settings.reset.warn"), 25, new Color(0.75f, 0.2f, 0.15f), TextAnchor.MiddleCenter)
+                    .rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 106), new Vector2(740, 100));
+            var reset = UIKit.Button("YeniOyun", content, Loc.T(confirmReset ? "settings.reset.confirm" : "settings.reset"), new Color(0.8f, 0.3f, 0.25f), () =>
+            {
+                if (confirmReset) game.StartNewGame();
+                else DrawSettings(true);
+            }, 30);
+            ((RectTransform)reset.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(480, 88));
         }
 
         public void ShowWelcome(double earned)

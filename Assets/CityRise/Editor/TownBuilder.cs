@@ -28,7 +28,7 @@ namespace CityRise.EditorTools
         /// Kasaba kurulumunun sürümü. Kurulumu değiştiren her güncellemede artırılır; sahnedeki kasaba
         /// eskiyse Play'e basınca kendiliğinden yeniden kurulur (bkz. KasabaGuncelligi).
         /// </summary>
-        public const int BuildVersion = 17;
+        public const int BuildVersion = 18;
 
         const string Root = "Assets/CityRise";
         const string GeneratedDir = Root + "/Generated/Kasaba";
@@ -109,6 +109,7 @@ namespace CityRise.EditorTools
 
                 var c = new Ctx { night = night, dynamic = !night };
                 shopGlass = null;
+                PrepareMeshFolder();
                 phModels = null;
                 c.layout = LoadOrCreateLayout();
                 c.g = c.layout.grid;
@@ -370,12 +371,63 @@ namespace CityRise.EditorTools
                     {
                         var go = Spawn(c, $"{KenneyDir}/CityRoads/{prev.Value.model}.fbx", c.roads, c.g.CellCenter(cell), prev.Value.yaw, CityScale);
                         go.name = "Yol";
+                        SkinRoad(c, go, prev.Value.model);
                         Gate(go, runStart, Stages[i - 1]);
                     }
                     if (tile.HasValue && (!prev.HasValue || tile.Value != prev.Value)) runStart = Stages[Mathf.Min(i, Stages.Length - 1)];
                     prev = tile;
                 }
                 if (c.drawnRoads.Contains(cell)) c.keepClear.Add(CellRect(c.g, cell, 1f));
+            }
+        }
+
+        /// <summary>Yol parçasına gerçek asfalt ve kaldırım dokusu: kaldırım yüksekteki yüzey, çizgiler açık renkli alçak yüzeydir.</summary>
+        static void SkinRoad(Ctx c, GameObject go, string model)
+        {
+            if (!realCache.TryGetValue("asfalt", out var asphalt) || asphalt == null)
+                realCache["asfalt"] = asphalt = TexturedMat("Yol_Asfalt", LoadTexture($"{PolyHavenDir}/Textures/asphalt_02_diff_2k.jpg", false), LoadTexture($"{PolyHavenDir}/Textures/asphalt_02_nor_gl_2k.jpg", true), new Color(0.72f, 0.72f, 0.74f), 4f);
+            if (!realCache.TryGetValue("kaldirim", out var walk) || walk == null)
+                realCache["kaldirim"] = walk = TexturedMat("Yol_Kaldirim", LoadTexture($"{PolyHavenDir}/Textures/hexagonal_concrete_paving_diff_2k.jpg", false), LoadTexture($"{PolyHavenDir}/Textures/hexagonal_concrete_paving_nor_gl_2k.jpg", true), new Color(0.82f, 0.81f, 0.79f), 1.6f);
+            var paint = Real("YolCizgisi", new Color(0.82f, 0.81f, 0.77f), 0.1f);
+            var pal = Palette(c, "CityRoads");
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            {
+                string key = $"yol_{model}_{mf.name}";
+                if (!c.skinned.TryGetValue(key, out var mesh))
+                {
+                    var src = mf.sharedMesh;
+                    var toMeters = Matrix4x4.Scale(Vector3.one * CityScale) * go.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                    var v = src.vertices; var n = src.normals; var uv = src.uv;
+                    var nv = new List<Vector3>(); var nn = new List<Vector3>(); var nuv = new List<Vector2>();
+                    var tris = new[] { new List<int>(), new List<int>(), new List<int>() };
+                    for (int sub = 0; sub < src.subMeshCount; sub++)
+                    {
+                        var t = src.GetTriangles(sub);
+                        for (int i = 0; i < t.Length; i += 3)
+                        {
+                            float high = 0f;
+                            for (int k = 0; k < 3; k++) high = Mathf.Max(high, toMeters.MultiplyPoint3x4(v[t[i + k]]).y);
+                            var u = (uv[t[i]] + uv[t[i + 1]] + uv[t[i + 2]]) / 3f;
+                            var p = pal.px[Mathf.Clamp((int)(u.y * pal.h), 0, pal.h - 1) * pal.w + Mathf.Clamp((int)(u.x * pal.w), 0, pal.w - 1)];
+                            int cls = high > 0.09f ? 1 : p.r > 190 && p.g > 180 ? 2 : 0;
+                            for (int k = 0; k < 3; k++)
+                            {
+                                var m = toMeters.MultiplyPoint3x4(v[t[i + k]]);
+                                tris[cls].Add(nv.Count);
+                                nv.Add(v[t[i + k]]); nn.Add(n[t[i + k]]); nuv.Add(new Vector2(m.x, m.z + m.y));
+                            }
+                        }
+                    }
+                    mesh = new Mesh { name = "Yol_" + model };
+                    mesh.SetVertices(nv); mesh.SetNormals(nn); mesh.SetUVs(0, nuv);
+                    mesh.subMeshCount = 3;
+                    for (int i = 0; i < 3; i++) mesh.SetTriangles(tris[i], i);
+                    mesh.RecalculateTangents();
+                    mesh.RecalculateBounds();
+                    c.skinned[key] = mesh = RealBuilding.SaveMesh(mesh);
+                }
+                mf.sharedMesh = mesh;
+                mf.GetComponent<MeshRenderer>().sharedMaterials = new[] { asphalt, walk, paint };
             }
         }
 
@@ -446,13 +498,14 @@ namespace CityRise.EditorTools
                 }
                 case PlotType.Civic:
                 {
-                    var building = Spawn(c, StylePath(p.styleId), parent, center, YawFor(p.facing), CityScale);
-                    building.name = p.occupantId;
-                    var wall = p.type == PlotType.Civic ? c.plasters[0]
-                        : (p.id % 5 < 2 ? c.bricks[p.id % c.bricks.Length] : c.plasters[p.id % c.plasters.Length]);
-                    SkinBuilding(c, building, "CityCommercial", wall, c.roofTiles);
                     var f = Plot.FacingDirection(p.facing);
-                    ShopSign(c, building.transform, parent, new Vector3(f.x, 0, f.y), p.type == PlotType.Civic ? "BELEDİYE" : SignFor(p.occupantId));
+                    var front = new Vector3(f.x, 0, f.y);
+                    const float hallW = 20f, hallD = 8.6f;
+                    var building = RealBuilding.TownHall(parent, hallW, hallD, RealMats(c, "Krem", new Color(0.86f, 0.82f, 0.73f)));
+                    building.transform.SetPositionAndRotation(center - front * 2.6f, Quaternion.LookRotation(front));
+                    building.name = p.occupantId;
+                    building.isStatic = true;
+                    ShopSign(c, parent, building.transform.position + front * (hallD * 0.5f + 2.95f) + Vector3.up * 5.1f, front, "BELEDİYE");
                     if (p.type == PlotType.Civic)
                     {
                         PlanterRow(c, parent, p, 4);
@@ -485,28 +538,30 @@ namespace CityRise.EditorTools
         static void BuildHouse(Ctx c, Transform parent, Plot p)
         {
             float half = p.cells.width * c.g.cellSize * 0.5f;
-            var house = Spawn(c, StylePath(p.styleId), parent, PlotPoint(c, p, 0f, 0.6f), YawFor(p.facing), CityScale);
-            house.name = "Ev";
-            SkinBuilding(c, house, "CitySuburban", c.bricks[p.id % c.bricks.Length], c.roofTiles);
-
-            // Kapıdan yola taş yol, arka ve yanlarda çit, bahçede ağaçlar.
-            Spawn(c, $"{KenneyDir}/CitySuburban/path-stones-long.fbx", parent, PlotPoint(c, p, 0f, half - 1.4f), YawFor(p.facing), CityScale);
-            float fenceLen = 0.48f * CityScale;
-            int pieces = Mathf.RoundToInt(2 * half / fenceLen);
-            for (int i = 0; i < pieces; i++)
-            {
-                float t = -half + fenceLen * (i + 0.5f);
-                Spawn(c, $"{KenneyDir}/CitySuburban/fence.fbx", parent, PlotPoint(c, p, t, -half + 0.3f), YawFor(p.facing), CityScale);
-                if (i < pieces - 1)
-                {
-                    Spawn(c, $"{KenneyDir}/CitySuburban/fence.fbx", parent, PlotPoint(c, p, -half + 0.3f, t), YawFor(p.facing) + 90f, CityScale);
-                    Spawn(c, $"{KenneyDir}/CitySuburban/fence.fbx", parent, PlotPoint(c, p, half - 0.3f, t), YawFor(p.facing) + 90f, CityScale);
-                }
-            }
+            string[] walls = { "Krem", "Beyaz", "Seftali", "Sari", "Mavi" };
+            var mats = RealMats(c, walls[p.id % walls.Length], new Color(0.92f, 0.9f, 0.86f));
+            var f = Plot.FacingDirection(p.facing);
+            var front = new Vector3(f.x, 0, f.y);
+            var house = RealBuilding.House(parent, p.id, mats);
+            house.transform.SetPositionAndRotation(PlotPoint(c, p, 0f, 0.2f), Quaternion.LookRotation(front));
+            house.isStatic = true;
+            // Kapıdan yola taş yol (kapı ana gövdenin ortasında, bkz. RealBuilding.House).
+            var door = house.transform.TransformPoint(new Vector3(p.id % 2 == 0 ? 1.3f : -1.3f, 0, 0));
+            float along = Vector3.Dot(door - PlotPoint(c, p, 0f, 0f), new Vector3(front.z, 0, -front.x));
+            var pathSize = f.x != 0 ? new Vector2(half - 5.6f, 1.6f) : new Vector2(1.6f, half - 5.6f);
+            Quad("BahceYolu", parent, PlotPoint(c, p, along, half - (half - 5.6f) * 0.5f) + Vector3.up * 0.07f, pathSize, c.paving);
+            // Taş duvarlı demir çit: arkada ve yanlarda; önde kapı boşluğu bırakılır.
+            var kit = new RealBuilding.Kit();
+            float e = half - 0.35f;
+            RealBuilding.Fence(kit, PlotPoint(c, p, -e, -e), PlotPoint(c, p, e, -e), false, mats);
+            RealBuilding.Fence(kit, PlotPoint(c, p, -e, -e), PlotPoint(c, p, -e, e), false, mats);
+            RealBuilding.Fence(kit, PlotPoint(c, p, e, -e), PlotPoint(c, p, e, e), false, mats);
+            RealBuilding.Fence(kit, PlotPoint(c, p, -e, e), PlotPoint(c, p, along - 1.2f, e), false, mats);
+            RealBuilding.Fence(kit, PlotPoint(c, p, along + 1.2f, e), PlotPoint(c, p, e, e), false, mats);
+            RealBuilding.Emit(kit, "BahceCiti", parent).isStatic = true;
             Tree(c, parent, PlotPoint(c, p, -half + 2.8f, -half + 2.8f), 0.85f);
             if (c.rng.NextDouble() < 0.5) Tree(c, parent, PlotPoint(c, p, half - 3f, -half + 3f), 0.7f);
             else Bush(c, parent, PlotPoint(c, p, half - 2.5f, -half + 2f));
-            Spawn(c, $"{KenneyDir}/CitySuburban/planter.fbx", parent, PlotPoint(c, p, 3f, half - 2f), YawFor(p.facing), CityScale);
             for (int i = 0; i < 6; i++)
                 Flower(c, parent, PlotPoint(c, p, -half + 1.2f + (float)c.rng.NextDouble() * 3f, half - 1.2f - (float)c.rng.NextDouble() * 2f));
         }
@@ -538,8 +593,7 @@ namespace CityRise.EditorTools
                     Flower(c, parent, pond + new Vector3(Mathf.Cos(a) * 8.3f, 0, Mathf.Sin(a) * 6.3f));
                 }
             }
-            for (float x = -hx + 2f; x < hx - 1f; x += 0.4f * CityScale)
-                Spawn(c, $"{KenneyDir}/CitySuburban/path-stones-long.fbx", parent, center + new Vector3(x, 0.05f, big ? 7f : 0f), 90f, CityScale);
+            Quad("ParkYolu", parent, center + new Vector3(0, 0.07f, big ? 7f : 0f), new Vector2(hx * 2f - 1.5f, 1.8f), c.paving);
 
             // Yol kenarında ağaç sırası, içeride birkaç küme; aralar açık çimen.
             StreetTrees(c, parent, p, 8f);
@@ -596,18 +650,34 @@ namespace CityRise.EditorTools
             {
                 var pos = center + d * (h - 5f) + Vector3.Cross(d, Vector3.up) * 3f;
                 float yaw = Quaternion.LookRotation(-Vector3.Cross(d, Vector3.up)).eulerAngles.y + 180f;
-                var lamp = Spawn(c, $"{KenneyDir}/CityRoads/light-curved.fbx", parent, pos + Vector3.up * 0.15f, yaw, CityScale);
-                lamp.name = "MeydanLambasi";
-                var head = pos + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 5.1f, -1.4f);
-                Box("LambaCami", parent, head, new Vector3(0.45f, 0.08f, 0.45f), c.lampGlow);
+                Lamp(c, parent, pos + Vector3.up * 0.15f, yaw, true);
+                var head = pos + Vector3.up * 3.9f;
                 if (c.night || c.dynamic) PointLight(c, head + Vector3.down * 0.4f, 15f, 12f, new Color(1f, 0.68f, 0.36f));
             }
 
             for (int i = 0; i < 3; i++)
             {
                 var pos = center + new Vector3(-6f + i * 6f, 0.15f, h - 2.2f);
-                Spawn(c, $"{KenneyDir}/CityCommercial/detail-parasol-{(i % 2 == 0 ? "a" : "b")}.fbx", parent, pos, 0f, CityScale);
+                var set = RealBuilding.CafeSet(Real("SemsiyeBezi", new Color(0.86f, 0.8f, 0.68f), 0.1f), RealMats(c, "Krem", Color.white));
+                set.transform.SetParent(parent, false);
+                set.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, 25f * i, 0));
+                set.isStatic = true;
             }
+        }
+
+        static readonly GameObject[] lampModels = new GameObject[2];
+
+        /// <summary>Dökme demir lamba; iki model bir kez üretilir, sonra kopyalanır.</summary>
+        static void Lamp(Ctx c, Transform parent, Vector3 pos, float yaw, bool two)
+        {
+            int i = two ? 1 : 0;
+            GameObject go;
+            if (lampModels[i] == null) go = lampModels[i] = RealBuilding.StreetLamp(two, RealMats(c, "Krem", Color.white));
+            else go = Object.Instantiate(lampModels[i]);
+            go.name = "Lamba";
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
+            go.isStatic = true;
         }
 
         /// <summary>SATILIK tabelası şablonu (oyun sırasında yeni açılan arsalarda da kullanılır).</summary>
@@ -656,7 +726,9 @@ namespace CityRise.EditorTools
             {
                 float t = Mathf.Lerp(-half + 2.5f, half - 2.5f, i / (float)(count - 1));
                 if (Mathf.Abs(t) < 4f) continue;
-                Spawn(c, $"{KenneyDir}/CitySuburban/planter.fbx", parent, PlotPoint(c, p, t, Mathf.Min(p.cells.width, p.cells.height) * c.g.cellSize * 0.5f - 1.4f), YawFor(p.facing), CityScale);
+                var at = PlotPoint(c, p, t, Mathf.Min(p.cells.width, p.cells.height) * c.g.cellSize * 0.5f - 1.4f);
+                Box("Saksi", parent, at + Vector3.up * 0.4f, new Vector3(1.5f, 0.5f, 1.5f), c.stone);
+                Bush(c, parent, at + Vector3.up * 0.6f);
             }
         }
 
@@ -685,6 +757,8 @@ namespace CityRise.EditorTools
                 Gate(parent.gameObject, stage, stage);
                 var r = OpenArea(c.g, ring);
                 var roads = RoadSet(c, stage);
+                var kit = new RealBuilding.Kit();
+                var fenceMats = RealMats(c, "Krem", Color.white);
                 float minX = r.xMin * cs - 1.2f, maxX = r.xMax * cs + 1.2f;
                 float minZ = r.yMin * cs - 1.2f, maxZ = r.yMax * cs + 1.2f;
                 void Line(Vector3 a, Vector3 b, float yaw)
@@ -703,13 +777,15 @@ namespace CityRise.EditorTools
                             if (!r.Contains(n2) && roads.Contains(n2)) nearRoad = true;
                         }
                         if (nearRoad) continue;
-                        Spawn(c, $"{KenneyDir}/CitySuburban/fence.fbx", parent, pos, yaw, CityScale);
+                        var half = (b - a).normalized * len / n * 0.5f;
+                        RealBuilding.Fence(kit, pos - half, pos + half, true, fenceMats);
                     }
                 }
                 Line(new Vector3(minX, 0, minZ), new Vector3(maxX, 0, minZ), 0f);
                 Line(new Vector3(minX, 0, maxZ), new Vector3(maxX, 0, maxZ), 0f);
                 Line(new Vector3(minX, 0, minZ), new Vector3(minX, 0, maxZ), 90f);
                 Line(new Vector3(maxX, 0, minZ), new Vector3(maxX, 0, maxZ), 90f);
+                RealBuilding.Emit(kit, "Cit", parent).isStatic = true;
             }
         }
 
@@ -739,10 +815,8 @@ namespace CityRise.EditorTools
                 var center = c.g.CellCenter(cell);
                 Vector3 offset = alongX ? new Vector3(0, 0, side * LampOffset) : new Vector3(side * LampOffset, 0, 0);
                 float yaw = alongX ? (side > 0 ? 0f : 180f) : (side > 0 ? 90f : 270f);
-                var lamp = Spawn(c, $"{KenneyDir}/CityRoads/light-square.fbx", parent, center + offset, yaw, CityScale);
-                lamp.name = "Lamba";
-                var head = center + offset + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 4.55f, -1.55f);
-                Box("LambaCami", parent, head, new Vector3(0.5f, 0.08f, 0.35f), c.lampGlow).isStatic = true;
+                Lamp(c, parent, center + offset + Vector3.up * 0.15f, yaw, false);
+                var head = center + offset + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 3.9f, -1.1f);
                 if ((c.night || c.dynamic) && c.lightCount < 48)
                     PointLight(c, head + Vector3.down * 0.4f, 16f, 14f, new Color(1f, 0.68f, 0.36f));
             }
@@ -1001,7 +1075,7 @@ namespace CityRise.EditorTools
             var sun = new GameObject(night ? "Ay" : "Gunes").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = night ? 0.6f : 0.8f;
+            sun.shadowStrength = night ? 0.6f : 0.85f;
             sun.transform.rotation = night ? Quaternion.Euler(50f, -60f, 0) : Quaternion.Euler(38f, -25f, 0);
             sun.color = night ? new Color(0.6f, 0.7f, 1f) : new Color(1f, 0.9f, 0.76f);
             sun.intensity = night ? 0.35f : 2.1f;
@@ -1111,11 +1185,11 @@ namespace CityRise.EditorTools
             var ctrl = rig.AddComponent<CityCameraController>();
             c.cameraCtrl = ctrl;
             ctrl.cam = cam;
-            ctrl.minDistance = 30f;
+            ctrl.minDistance = 40f; // kamera en yakında bile çatıların üstünde kalır
             ctrl.maxDistance = 220f;
             ctrl.distance = 70f;
             ctrl.tiltWithZoom = true;
-            ctrl.pitchNear = 12f;
+            ctrl.pitchNear = 34f;
             ctrl.pitchFar = 55f;
             ctrl.yaw = 35f;
             float reach = (c.openArea.width * 0.5f + 6f) * c.g.cellSize;
@@ -1142,8 +1216,8 @@ namespace CityRise.EditorTools
             bloom.scatter.Override(0.65f);
             var color = profile.Add<ColorAdjustments>(true);
             color.postExposure.Override(night ? -0.1f : 0.35f);
-            color.contrast.Override(night ? 8f : 12f);
-            color.saturation.Override(night ? 5f : 10f);
+            color.contrast.Override(night ? 8f : 6f);
+            color.saturation.Override(night ? 0f : -6f);
             color.colorFilter.Override(night ? new Color(0.96f, 0.97f, 1f) : new Color(1f, 0.985f, 0.96f));
             var wb = profile.Add<WhiteBalance>(true);
             wb.temperature.Override(0f);
@@ -1225,8 +1299,8 @@ namespace CityRise.EditorTools
                 foreach (var kit in BuildingKits)
                     WindowGlowMap(kit, AssetDatabase.LoadAssetAtPath<Texture2D>($"{KenneyDir}/{kit}/Textures/colormap.png"));
 
-            c.grass = TexturedMat("Cim", grassTex, grassNor, new Color(0.62f, 0.90f, 0.46f), 4f);
-            c.meadow = TexturedMat("Cayir", grassTex, grassNor, new Color(0.68f, 0.88f, 0.46f), 4f);
+            c.grass = TexturedMat("Cim", grassTex, grassNor, new Color(0.56f, 0.80f, 0.50f), 4f);
+            c.meadow = TexturedMat("Cayir", grassTex, grassNor, new Color(0.60f, 0.80f, 0.50f), 6f);
             c.water = SimpleMat("Su", new Color(0.05f, 0.19f, 0.23f), 0.94f, m =>
             {
                 m.SetTexture("_BumpMap", waterNor);
@@ -1263,7 +1337,7 @@ namespace CityRise.EditorTools
                 TexturedMat("Siva_Seftali", plasterTex, plasterNor, new Color(1f, 0.85f, 0.73f), 2f),
                 TexturedMat("Siva_Acik", plasterTex, plasterNor, new Color(0.96f, 0.96f, 0.94f), 2f),
             };
-            c.roofTiles = TexturedMat("Kiremit", roofTex, roofNor, new Color(0.8f, 0.66f, 0.6f), 2.5f);
+            c.roofTiles = TexturedMat("Kiremit", roofTex, roofNor, new Color(0.62f, 0.72f, 0.72f), 2.5f);
             var pavingTex = LoadTexture($"{PolyHavenDir}/Textures/hexagonal_concrete_paving_diff_2k.jpg", false);
             var pavingNor = LoadTexture($"{PolyHavenDir}/Textures/hexagonal_concrete_paving_nor_gl_2k.jpg", true);
             c.paving = TexturedMat("Parke", pavingTex, pavingNor, new Color(0.95f, 0.93f, 0.9f), 1.6f);
@@ -1959,6 +2033,91 @@ namespace CityRise.EditorTools
 
         static Material shopGlass, shopTrim, shopSignFrame, shopInFloor, shopInWall, shopWood;
 
+        /// <summary>Dükkanın bulunduğu zemin katın yüksekliği; üstünde daireler başlar.</summary>
+        const float GroundFloor = 4.95f;
+
+        struct Look { public int floors, seed; public RealBuilding.Style style; public bool tiles; public string wall; public Color accent, sign; }
+
+        /// <summary>Her işletmenin binası: kat sayısı, cephe tipi, çatısı ve renkleri (gerçek bir çarşı gibi birbirinden farklı).</summary>
+        static Look LookFor(string id)
+        {
+            Look L(int floors, RealBuilding.Style style, bool tiles, string wall, float ar, float ag, float ab, float sr, float sg, float sb, int seed) =>
+                new Look { floors = floors, style = style, tiles = tiles, wall = wall, accent = new Color(ar, ag, ab), sign = new Color(sr, sg, sb), seed = seed };
+            switch (id)
+            {
+                case "simit_bufesi": return L(2, RealBuilding.Style.Cumba, true, "Krem", 0.55f, 0.27f, 0.2f, 0.55f, 0.16f, 0.08f, 11);
+                case "bakkal": return L(2, RealBuilding.Style.Balkon, true, "Tugla", 0.88f, 0.85f, 0.78f, 0.08f, 0.2f, 0.36f, 22);
+                case "manav": return L(1, RealBuilding.Style.Klasik, true, "Sari", 0.93f, 0.9f, 0.82f, 0.1f, 0.3f, 0.14f, 33);
+                case "kasap": return L(2, RealBuilding.Style.Klasik, true, "Beyaz", 0.8f, 0.76f, 0.68f, 0.5f, 0.07f, 0.08f, 44);
+                case "firin": return L(1, RealBuilding.Style.Cumba, true, "KoyuTugla", 0.86f, 0.78f, 0.62f, 0.36f, 0.18f, 0.08f, 55);
+                case "berber": return L(2, RealBuilding.Style.Klasik, true, "Gri", 0.93f, 0.92f, 0.88f, 0.1f, 0.13f, 0.2f, 66);
+                case "market": return L(3, RealBuilding.Style.Balkon, false, "Beyaz", 0.42f, 0.43f, 0.45f, 0.62f, 0.12f, 0.08f, 77);
+                case "kafe": return L(2, RealBuilding.Style.Cumba, true, "Yesil", 0.9f, 0.87f, 0.78f, 0.16f, 0.12f, 0.09f, 88);
+                case "eczane": return L(3, RealBuilding.Style.Balkon, false, "Krem", 0.66f, 0.6f, 0.52f, 0.06f, 0.34f, 0.2f, 98);
+                default: return L(0, RealBuilding.Style.Klasik, false, "Gri", 0.5f, 0.5f, 0.5f, 0.1f, 0.25f, 0.5f, 99);
+            }
+        }
+
+        static readonly Dictionary<string, Material> realCache = new Dictionary<string, Material>();
+
+        /// <summary>Duvar malzemesi: gerçek sıva ya da tuğla dokusu, günlük hayattaki dış cephe renkleriyle.</summary>
+        static Material Wall(string name)
+        {
+            if (realCache.TryGetValue("duvar" + name, out var m) && m != null) return m;
+            bool brick = name.EndsWith("ugla");
+            string tex = brick ? "red_brick_03" : "painted_plaster_wall";
+            Color tint = name switch
+            {
+                "Tugla" => new Color(1f, 0.95f, 0.9f),
+                "KoyuTugla" => new Color(0.8f, 0.68f, 0.62f),
+                "Krem" => new Color(1f, 0.93f, 0.8f),
+                "Sari" => new Color(0.98f, 0.82f, 0.56f),
+                "Seftali" => new Color(0.96f, 0.76f, 0.64f),
+                "Yesil" => new Color(0.68f, 0.76f, 0.68f),
+                "Gri" => new Color(0.72f, 0.75f, 0.79f),
+                "Mavi" => new Color(0.66f, 0.76f, 0.84f),
+                _ => new Color(0.98f, 0.97f, 0.94f),
+            };
+            m = TexturedMat("Cephe_" + name, LoadTexture($"{PolyHavenDir}/Textures/{tex}_diff_2k.jpg", false), LoadTexture($"{PolyHavenDir}/Textures/{tex}_nor_gl_2k.jpg", true), brick ? tint : new Color(tint.r * 1.35f, tint.g * 1.35f, tint.b * 1.35f), brick ? 1.3f : 2.4f);
+            return realCache["duvar" + name] = m;
+        }
+
+        static Material Real(string name, Color color, float smooth, float metal = 0f)
+        {
+            if (realCache.TryGetValue(name, out var m) && m != null) return m;
+            return realCache[name] = SimpleMat("Yapi_" + name, color, smooth, x => x.SetFloat("_Metallic", metal));
+        }
+
+        static RealBuilding.Mats RealMats(Ctx c, string wall, Color accent)
+        {
+            var wood = realCache.TryGetValue("ahsap", out var w) && w != null ? w : realCache["ahsap"] =
+                TexturedMat("Yapi_Ahsap", LoadTexture($"{PolyHavenDir}/Textures/plank_flooring_02_diff_1k.jpg", false), LoadTexture($"{PolyHavenDir}/Textures/plank_flooring_02_nor_gl_1k.jpg", true), new Color(0.6f, 0.45f, 0.36f), 1.6f);
+            var concrete = realCache.TryGetValue("beton", out var b) && b != null ? b : realCache["beton"] =
+                TexturedMat("Yapi_Beton", LoadTexture($"{PolyHavenDir}/Textures/painted_plaster_wall_diff_2k.jpg", false), LoadTexture($"{PolyHavenDir}/Textures/painted_plaster_wall_nor_gl_2k.jpg", true), new Color(0.62f, 0.61f, 0.59f), 3f);
+            return new RealBuilding.Mats
+            {
+                wall = Wall(wall), accent = Real("Silme_" + ColorUtility.ToHtmlStringRGB(accent), accent, 0.15f), stone = c.stone, roof = c.roofTiles,
+                glass = c.glass, glassDark = Real("CamSonuk", new Color(0.13f, 0.18f, 0.22f), 0.95f, 0.1f), curtain = Real("Perde", new Color(0.8f, 0.77f, 0.7f), 0.75f),
+                frame = Real("Dograma", new Color(0.93f, 0.93f, 0.91f), 0.5f), iron = Real("Demir", new Color(0.09f, 0.09f, 0.1f), 0.45f, 0.3f),
+                wood = wood, concrete = concrete, metal = Real("Metal", new Color(0.78f, 0.79f, 0.8f), 0.5f, 0.2f),
+                leaf = Real("Yaprak", new Color(0.13f, 0.27f, 0.08f), 0.2f), bloom = Real("Sardunya", new Color(0.72f, 0.08f, 0.13f), 0.25f), glow = c.lampGlow,
+            };
+        }
+
+        static int meshCount;
+
+        /// <summary>Üretilen bina ağları sahne yerine ayrı dosyalarda tutulur; her kurulumda baştan yazılır.</summary>
+        static void PrepareMeshFolder()
+        {
+            string dir = $"{GeneratedDir}/Yapilar";
+            AssetDatabase.DeleteAsset(dir);
+            EnsureFolder(dir);
+            realCache.Clear();
+            lampModels[0] = lampModels[1] = null;
+            meshCount = 0;
+            RealBuilding.SaveMesh = m => { AssetDatabase.CreateAsset(m, $"{dir}/{m.name}_{meshCount++}.asset"); return m; };
+        }
+
         /// <summary>İşletmenin dükkan binası (ShopBuilding): duvar rengi işletmeye göre, tabela yazısı tabela malzemesiyle.</summary>
         static GameObject ShopBuildingFor(Ctx c, Transform parent, string id, Vector3 localPos, Quaternion localRot, Vector2 size)
         {
@@ -1982,35 +2141,44 @@ namespace CityRise.EditorTools
                 shopWood = SimpleMat("DukkanAhsap", new Color(0.5f, 0.33f, 0.2f), 0.3f);
             }
             if (ShopBuilding.ModelFor == null) ShopBuilding.ModelFor = ShopModel;
-            int hash = Mathf.Abs(id.GetHashCode());
-            var wall = BrickFor(id) ? c.bricks[hash % c.bricks.Length] : c.plasters[hash % c.plasters.Length];
+            var wall = c.plasters[0];
             string text = SignFor(id);
-            float sw = Mathf.Min(size.x - 1.2f, 7.5f);
             var mats = new ShopBuilding.Materials
             {
                 wall = wall, trim = shopTrim, stone = c.stone, glass = shopGlass, glow = c.lampGlow,
-                signFrame = shopSignFrame, sign = SignMaterial(c, text, sw / 0.95f),
+                signFrame = shopSignFrame, sign = null,
                 interiorFloor = shopInFloor, interiorWall = shopInWall, wood = shopWood, window = c.glass,
             };
             // İşletmeye göre boyut: simit küçük büfe, market geniş ve yüksek; arsada kalan yer ön tarafa açılır.
             var (wantW, wantD, h) = ShopBuilding.Proportions(id);
             var fit = new Vector2(Mathf.Min(size.x, wantW), Mathf.Min(size.y, wantD));
-            // Bina arsanın arkasına yaslanır; önde kalan boşluk (masa, kasa vb.) için.
+            var look = LookFor(id);
             var rot = parent.rotation * localRot;
-            var pos = parent.TransformPoint(localPos) - rot * Vector3.forward * ((size.y - fit.y) * 0.5f);
-            var go = ShopBuilding.Build(parent, "Bina", pos, rot, fit, h, id, mats);
-            ShopBuilding.Frontage(go.transform, fit, size.y - fit.y, id, mats);
+            if (look.floors > 0)
+            {
+                // Sokaktaki gibi bitişik nizam: bina arsanın iki yanına dayanır, arkaya yaslanır.
+                fit = new Vector2(size.x + 1.16f, 6.2f);
+                h = GroundFloor;
+            }
+            mats.wall = Wall(look.wall);
+            mats.signFrame = Real("DukkanTabelaBandi_" + id, new Color(look.sign.r * 0.8f, look.sign.g * 0.8f, look.sign.b * 0.8f), 0.35f);
+            mats.sign = SignMaterial(c, text, (Mathf.Min(fit.x - 1.2f, 7.5f)) / 0.95f, look.sign);
+            // Bina arsanın arkasına yaslanır; önde kalan boşluk (masa, kasa vb.) için.
+            float backEdge = size.y * 0.5f + (look.floors > 0 ? 0.75f : 0f);
+            var pos = parent.TransformPoint(localPos) - rot * Vector3.forward * (backEdge - fit.y * 0.5f);
+            var go = ShopBuilding.Build(parent, "Bina", pos, rot, fit, h, id, mats, look.floors == 0);
+            ShopBuilding.Frontage(go.transform, fit, size.y * 0.5f + backEdge - fit.y, id, mats);
+            RealBuilding.Merge(go.transform, t => t.name == "Tabela" || t.GetComponent<Renderer>().sharedMaterial == shopGlass);
+            if (look.floors > 0)
+                RealBuilding.Apartments(go.transform, fit.x, fit.y, GroundFloor, look.floors, look.style, look.tiles, look.seed, RealMats(c, look.wall, look.accent));
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
             return go;
         }
 
         /// <summary>Binanın ön yüzüne, kapının üstüne isim tabelası.</summary>
-        static void ShopSign(Ctx c, Transform building, Transform parent, Vector3 front, string text)
+        static void ShopSign(Ctx c, Transform parent, Vector3 center, Vector3 front, string text)
         {
             if (string.IsNullOrEmpty(text)) return;
-            var bounds = new Bounds(building.position, Vector3.zero);
-            foreach (var r in building.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
-            float depth = Mathf.Abs(Vector3.Dot(bounds.extents, new Vector3(Mathf.Abs(front.x), 0, Mathf.Abs(front.z))));
-            var center = new Vector3(bounds.center.x, 0, bounds.center.z) + front * (depth + 0.12f) + Vector3.up * 3.3f;
             var sign = new GameObject("Tabela").transform;
             sign.SetParent(parent, false);
             sign.position = center;
@@ -2027,16 +2195,16 @@ namespace CityRise.EditorTools
         }
 
         /// <summary>Tabela malzemesi: yazı kamerayla dokuya çekilir (yazı tipi her yerde aynı görünür).</summary>
-        static Material SignMaterial(Ctx c, string text, float aspect)
+        static Material SignMaterial(Ctx c, string text, float aspect, Color? background = null)
         {
             if (c.signMats.TryGetValue(text, out var cached)) return cached;
-            string key = Mathf.Abs(text.GetHashCode()).ToString();
+            var bg = background ?? new Color(0.12f, 0.2f, 0.32f);
+            string key = Mathf.Abs(text.GetHashCode()) + "_" + ColorUtility.ToHtmlStringRGB(bg);
             string path = $"{GeneratedDir}/Tabelalar/Tabela_{key}.png";
             if (!File.Exists(FullPath(path)))
             {
                 EnsureFolder($"{GeneratedDir}/Tabelalar");
                 int h = 128, w = Mathf.Clamp(Mathf.RoundToInt(h * aspect / 4f) * 4, 256, 1024);
-                var bg = new Color(0.12f, 0.2f, 0.32f);
                 var px = RenderText(text, w, h, bg, new Color(1f, 0.93f, 0.75f));
                 var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
                 tex.SetPixels(px);

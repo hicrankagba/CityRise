@@ -111,6 +111,8 @@ namespace CityRise.Game
             var req = new RenderPipeline.StandardRequest { destination = rt };
             if (RenderPipeline.SupportsRenderRequest(cam, req)) RenderPipeline.SubmitRenderRequest(cam, req);
             else { cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; }
+            // Destroy kare sonunda siler: aynı karede çizilen sıradaki tabelada bu yazı görünmesin.
+            go.SetActive(false);
             Object.Destroy(camGo);
             Object.Destroy(go);
 
@@ -170,7 +172,7 @@ namespace CityRise.Game
             var px = new Color[W * H];
             for (int y = 0; y < H; y++)
             for (int x = 0; x < W; x++)
-                px[y * W + x] = (x / 8) % 2 == 0 ? opt.color : new Color(0.97f, 0.95f, 0.9f);
+                px[y * W + x] = (x / 8) % 2 == 0 ? opt.color : new Color(0.88f, 0.84f, 0.75f);
             tex.SetPixels(px);
             tex.Apply(true);
             m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Tente_" + opt.name };

@@ -35,6 +35,7 @@ namespace CityRise.Game
         int collectsAtStart, claimedAtStart;
         GameObject portraitRig;
         Camera portraitCam;
+        Transform portraitHead;
         RenderTexture portraitRT;
 
         const int PortraitLayer = 31;
@@ -95,6 +96,9 @@ namespace CityRise.Game
                 body.transform.localPosition = Vector3.zero;
                 body.transform.localRotation = Quaternion.identity;
                 foreach (var t in body.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = PortraitLayer;
+                // Karakterlerin boyu farklı: kamera yüzü kafa kemiğine göre bulur.
+                foreach (var t in body.GetComponentsInChildren<Transform>(true))
+                    if (t.name.EndsWith("Head")) { portraitHead = t; break; }
                 var anim = body.GetComponent<Animator>();
                 if (anim != null) anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
@@ -166,6 +170,11 @@ namespace CityRise.Game
         void Update()
         {
             if (panel == null) return;
+            if (portraitHead != null)
+            {
+                var p = portraitCam.transform.position;
+                portraitCam.transform.position = new Vector3(p.x, portraitHead.position.y + 0.06f, p.z);
+            }
             // Pencere açıkken balon gizlenir; dükkan içinde alttaki düğmelerin üstüne çıkar.
             panel.gameObject.SetActive(!hud.IsModalOpen);
             panel.anchoredPosition = new Vector2(28, game.InInterior ? 150 : 28);

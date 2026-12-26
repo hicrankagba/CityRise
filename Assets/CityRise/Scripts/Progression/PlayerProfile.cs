@@ -29,6 +29,10 @@ namespace CityRise.Progression
         /// <summary>Makinede (fırın, kahve makinesi) pişen partiler.</summary>
         public List<ProductionSlot> production = new List<ProductionSlot>();
         public bool ingredientsGiven;
+        /// <summary>Müdür işe alındı mı ve şu an çalışıyor mu (oyuncu ücretsiz durdurup başlatabilir).</summary>
+        public bool hasManager;
+        public bool managerOn;
+        public bool Managed => hasManager && managerOn;
 
         public int DepotCount(string productId)
         {
@@ -133,9 +137,16 @@ namespace CityRise.Progression
         public int tutorialStep;
         public bool tutorialDone;
         public PlayerStats stats = new PlayerStats();
+        /// <summary>Günlük ödül: son alınan gün (gün numarası) ve arka arkaya kaçıncı gün.</summary>
+        public int dailyLastDay;
+        public int dailyStreak;
         public long lastSaveUtcTicks;
 
-        public static string SavePath => Path.Combine(Application.persistentDataPath, "cityrise_kayit.json");
+        /// <summary>Testler gerçek kayda dokunmasın diye başka bir dosya gösterebilir.</summary>
+        public static string SavePathOverride;
+        public static string SavePath => SavePathOverride ?? Path.Combine(Application.persistentDataPath, "cityrise_kayit.json");
+        /// <summary>Bir önceki sağlam kayıt: asıl dosya bozulursa buradan dönülür.</summary>
+        public static string BackupPath => SavePath + ".yedek";
 
         public long XpToNextLevel => EconomyRules.XpForLevel(level);
 
@@ -152,7 +163,13 @@ namespace CityRise.Progression
             lastSaveUtcTicks = DateTime.UtcNow.Ticks;
             try
             {
-                File.WriteAllText(SavePath, JsonUtility.ToJson(this, true));
+                // Önce geçici dosyaya yazılır: yazarken oyun kapanırsa asıl kayıt yarım kalmaz.
+                string temp = SavePath + ".gecici";
+                File.WriteAllText(temp, JsonUtility.ToJson(this, true));
+                // Yedeğe yalnızca okunabilen kayıt geçer; bozuk dosya sağlam yedeğin üstüne yazılmaz.
+                if (TryRead(SavePath) != null) File.Copy(SavePath, BackupPath, true);
+                if (File.Exists(SavePath)) File.Delete(SavePath);
+                File.Move(temp, SavePath);
             }
             catch (Exception e)
             {
@@ -162,24 +179,37 @@ namespace CityRise.Progression
 
         public static PlayerProfile LoadOrNew(ProgressionConfig config)
         {
+            var p = TryRead(SavePath);
+            if (p != null) return p;
+            p = TryRead(BackupPath);
+            if (p != null)
+            {
+                Debug.LogWarning("CityRise: Asıl kayıt okunamadı, yedekten devam ediliyor.");
+                return p;
+            }
+            return New(config);
+        }
+
+        /// <summary>Kaydı okur; dosya yoksa ya da bozuksa null.</summary>
+        static PlayerProfile TryRead(string path)
+        {
             try
             {
-                if (File.Exists(SavePath))
-                {
-                    var p = JsonUtility.FromJson<PlayerProfile>(File.ReadAllText(SavePath));
-                    if (p != null) return p;
-                }
+                if (!File.Exists(path)) return null;
+                var p = JsonUtility.FromJson<PlayerProfile>(File.ReadAllText(path));
+                return p != null && p.level >= 1 && p.businesses != null ? p : null;
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"CityRise: Kayıt okunamadı, yeni oyun başlıyor: {e.Message}");
+                Debug.LogWarning($"CityRise: Kayıt okunamadı ({Path.GetFileName(path)}): {e.Message}");
+                return null;
             }
-            return New(config);
         }
 
         public static void Delete()
         {
             if (File.Exists(SavePath)) File.Delete(SavePath);
+            if (File.Exists(BackupPath)) File.Delete(BackupPath);
         }
     }
 }

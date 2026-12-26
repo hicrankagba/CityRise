@@ -336,14 +336,19 @@ namespace CityRise.Progression
             var b = profile.Find(plotId);
             if (b == null || CanProduce(b, productId) != ProduceCheck.Ok) return false;
             var r = Products.RecipeFor(b.businessId, productId);
-            b.AddDepot(r.ingredient, -r.ingredientAmount);
-            var now = DateTime.UtcNow;
-            b.production.Add(new ProductionSlot { product = productId, output = r.output, startTicks = now.Ticks, endTicks = now.AddSeconds(r.seconds).Ticks });
+            PutInMachine(b, r);
             AddXp(1);
             ProductionChanged?.Invoke(b);
             StockChanged?.Invoke(b);
             Changed?.Invoke();
             return true;
+        }
+
+        static void PutInMachine(OwnedBusiness b, Recipe r)
+        {
+            b.AddDepot(r.ingredient, -r.ingredientAmount);
+            var now = DateTime.UtcNow;
+            b.production.Add(new ProductionSlot { product = r.product, output = r.output, startTicks = now.Ticks, endTicks = now.AddSeconds(r.seconds).Ticks });
         }
 
         public static bool IsReady(ProductionSlot s) => DateTime.UtcNow.Ticks >= s.endTicks;
@@ -399,7 +404,7 @@ namespace CityRise.Progression
             if (p == null) return false;
             b.Add(p.id, -1);
             long price = p.price + (long)Math.Round(p.price * tip);
-            b.stored += price;
+            b.stored += price * (1 - WageRate(b));
             b.unitsSold++;
             Sold?.Invoke(b, p, price);
             StockChanged?.Invoke(b);
@@ -425,7 +430,7 @@ namespace CityRise.Progression
                     if (b.Count(p.id) <= 0) continue;
                     if (pick-- > 0) continue;
                     b.Add(p.id, -1);
-                    b.stored += p.price;
+                    b.stored += p.price * (1 - WageRate(b));
                     b.unitsSold++;
                     sold++;
                     if (notify) Sold?.Invoke(b, p, p.price);
@@ -446,13 +451,21 @@ namespace CityRise.Progression
         /// <summary>Dükkan içinde müşteriler kendileri satın alıyorsa (canlı satış) otomatik satış yapılmaz.</summary>
         public int LiveSalesPlotId = -1;
 
+        double managerTimer;
+
         public void Tick(double seconds)
         {
+            // Müdürler saniyede bir bakar (her karede gerek yok).
+            managerTimer += seconds;
+            bool managersWork = managerTimer >= 1;
+            if (managersWork) managerTimer = 0;
             foreach (var b in profile.businesses)
             {
                 ArriveDeliveries(b, true);
                 TickProduction(b);
-                b.refillCarry += Products.RefillPerSecond * seconds;
+                if (managersWork && b.Managed) RunManager(b);
+                // Çalışan, dükkanın satış hızına yetişir (yoksa büyük dükkanlarda yükseltme satışı artırmazdı).
+                b.refillCarry += Math.Max(Products.RefillPerSecond, SalesPerHour(b) / 3600.0 * 1.5) * seconds;
                 int r = (int)Math.Floor(b.refillCarry);
                 if (r > 0) { b.refillCarry -= r; Refill(b, r); }
                 if (b.plotId == LiveSalesPlotId) { b.salesCarry = 0; continue; }
@@ -474,6 +487,12 @@ namespace CityRise.Progression
             {
                 double before = b.stored;
                 ArriveDeliveries(b, false);
+                if (b.Managed)
+                {
+                    SellManagedOffline(b, (int)Math.Floor(SalesPerHour(b) * hours));
+                    total += b.stored - before;
+                    continue;
+                }
                 // Yokken çalışan rafları depodan doldurmaya devam eder.
                 int want = (int)Math.Floor(SalesPerHour(b) * hours);
                 while (want > 0)
@@ -503,6 +522,168 @@ namespace CityRise.Progression
             AddXp(xp);
             Changed?.Invoke();
             return amount;
+        }
+
+        // ------------------------------------------------------------ Müdür
+
+        /// <summary>Müdür için gereken dükkan seviyesi.</summary>
+        public const int ManagerMinLevel = 2;
+        /// <summary>Müdürün her satıştan aldığı pay.</summary>
+        public const double ManagerWage = 0.10;
+
+        static double WageRate(OwnedBusiness b) => b.Managed ? ManagerWage : 0;
+
+        /// <summary>İşe alma bedeli: kurulum bedelinin yarısı ($50'ye yuvarlanır).</summary>
+        public long ManagerCost(OwnedBusiness b)
+        {
+            var def = catalog.Find(b.businessId);
+            return def == null ? 0 : (long)(Math.Round(def.buildCost * 0.5 / 50.0) * 50);
+        }
+
+        public bool CanHireManager(OwnedBusiness b) => !b.hasManager && b.level >= ManagerMinLevel && profile.cash >= ManagerCost(b);
+
+        public bool HireManager(int plotId)
+        {
+            var b = profile.Find(plotId);
+            if (b == null || !CanHireManager(b)) return false;
+            long cost = ManagerCost(b);
+            profile.cash -= cost;
+            profile.stats.totalSpent += cost;
+            b.hasManager = b.managerOn = true;
+            AddXp(Mathf.Max(1, Mathf.RoundToInt(cost * config.xpPerUpgradeDollar)));
+            return true;
+        }
+
+        /// <summary>İşe alınmış müdürü durdurur ya da yeniden başlatır (ücretsiz).</summary>
+        public void ToggleManager(int plotId)
+        {
+            var b = profile.Find(plotId);
+            if (b == null || !b.hasManager) return;
+            b.managerOn = !b.managerOn;
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// Müdürün işi: hazır partileri depoya alır, azalan ürünü pişirir, biten ürünü ve hammaddeyi sipariş eder.
+        /// Rafa sığacak kadar mal tuttuğu için depo tıkanmaz.
+        /// </summary>
+        void RunManager(OwnedBusiness b)
+        {
+            bool acted = false;
+            for (int i = b.production.Count - 1; i >= 0; i--)
+            {
+                var s = b.production[i];
+                if (!IsReady(s)) continue;
+                b.production.RemoveAt(i);
+                b.AddDepot(s.product, s.output);
+                acted = true;
+            }
+
+            int cap = StockCapacity(b);
+            // Önce hammadde: makineler boş kalmasın.
+            foreach (var p in Products.IngredientsFor(b.businessId))
+                if (b.DepotCount(p.id) + b.OnTheWay(p.id) < Products.Batch / 2) acted |= ManagerOrder(b, p);
+            while (b.production.Count < Products.SlotCount(b.level))
+            {
+                Recipe next = null;
+                int least = cap;
+                foreach (var p in Products.For(b.businessId))
+                {
+                    if (CanProduce(b, p.id) != ProduceCheck.Ok) continue;
+                    int have = b.Count(p.id) + b.DepotCount(p.id);
+                    foreach (var s in b.production) if (s.product == p.id) have += s.output;
+                    if (have < least) { least = have; next = Products.RecipeFor(b.businessId, p.id); }
+                }
+                if (next == null) break;
+                PutInMachine(b, next);
+                acted = true;
+            }
+
+            // En çok eksilen üründen başlayarak sipariş (depoda yer ve para oldukça).
+            while (true)
+            {
+                Product need = null;
+                int least = cap - Products.Batch / 2;
+                foreach (var p in Products.For(b.businessId))
+                {
+                    if (Products.RecipeFor(b.businessId, p.id) != null) continue;
+                    int have = b.Count(p.id) + b.DepotCount(p.id) + b.OnTheWay(p.id);
+                    if (have < least) { least = have; need = p; }
+                }
+                if (need == null || !ManagerOrder(b, need)) break;
+                acted = true;
+            }
+            if (!acted) return;
+            ProductionChanged?.Invoke(b);
+            StockChanged?.Invoke(b);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Müdür siparişi önce dükkanın kasasından, yetmezse oyuncunun nakdinden öder.</summary>
+        bool ManagerOrder(OwnedBusiness b, Product p)
+        {
+            long cost = RestockCost(b, p, out int amount);
+            // Az boş yer için kırıntı sipariş verilmez.
+            if (amount < Products.Batch / 2 || b.stored + profile.cash < cost) return false;
+            double fromTill = Math.Min(b.stored, cost);
+            b.stored -= fromTill;
+            profile.cash -= cost - fromTill;
+            profile.stats.totalSpent += cost;
+            var now = DateTime.UtcNow;
+            var d = new Delivery { id = p.id, amount = amount, orderTicks = now.Ticks, arriveTicks = now.AddSeconds(Products.NormalDeliverySeconds).Ticks };
+            b.deliveries.Add(d);
+            DeliveryOrdered?.Invoke(b, d);
+            return true;
+        }
+
+        /// <summary>
+        /// Oyun kapalıyken müdürlü dükkan: mal bitmez; her satıştan ürünün maliyeti ve müdürün payı düşülür.
+        /// Raftaki stok olduğu gibi kalır.
+        /// </summary>
+        void SellManagedOffline(OwnedBusiness b, int count)
+        {
+            var list = Products.For(b.businessId);
+            if (list.Length == 0) return;
+            double cap = Capacity(b);
+            for (int i = 0; i < count && b.stored < cap; i++)
+            {
+                var p = list[rng.Next(list.Length)];
+                b.stored += p.price * (1 - ManagerWage) - UnitCost(b.businessId, p);
+                b.unitsSold++;
+            }
+        }
+
+        /// <summary>Bir ürünün maliyeti: alış fiyatı ya da tarifteki hammadde payı.</summary>
+        public static double UnitCost(string businessId, Product p)
+        {
+            var r = Products.RecipeFor(businessId, p.id);
+            return r == null ? p.cost : (double)Products.Ingredient(r.ingredient).cost * r.ingredientAmount / r.output;
+        }
+
+        // ------------------------------------------------------------ Günlük ödül
+
+        public const int DailyCycle = 7;
+
+        static int Today => (int)(DateTime.Now.Date.Ticks / TimeSpan.TicksPerDay);
+
+        public bool DailyReady => Today > profile.dailyLastDay;
+
+        /// <summary>Şimdi alınacak ödülün kaçıncı gün olduğu (1-7). Bir gün atlanırsa baştan başlar.</summary>
+        public int DailyDay => (Today == profile.dailyLastDay + 1 ? profile.dailyStreak % DailyCycle : 0) + 1;
+
+        /// <summary>Günün ödülü: gün ve seviyeyle büyür; yedinci gün iki katıdır.</summary>
+        public long DailyReward(int day) => (150L * day + 50L * profile.level) * (day == DailyCycle ? 2 : 1);
+
+        public long ClaimDaily()
+        {
+            if (!DailyReady) return 0;
+            int day = DailyDay;
+            long reward = DailyReward(day);
+            profile.dailyStreak = day;
+            profile.dailyLastDay = Today;
+            profile.cash += reward;
+            Changed?.Invoke();
+            return reward;
         }
 
         // ------------------------------------------------------------ İstatistik

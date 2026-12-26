@@ -86,6 +86,10 @@ namespace CityRise.Progression
             new MissionDef("seviye_10", MissionKind.ReachLevel, 10, 5_000, 0),
             new MissionDef("eczane", MissionKind.OwnBusiness, 1, 6_000, 400, "eczane"),
             new MissionDef("supermarket", MissionKind.OwnBusiness, 1, 15_000, 800, "supermarket"),
+            new MissionDef("restoran", MissionKind.OwnBusiness, 1, 25_000, 1_200, "restoran"),
+            new MissionDef("seviye_20", MissionKind.ReachLevel, 20, 40_000, 0),
+            new MissionDef("otel", MissionKind.OwnBusiness, 1, 50_000, 2_000, "otel"),
+            new MissionDef("fabrika", MissionKind.OwnBusiness, 1, 90_000, 3_000, "fabrika"),
         };
 
         readonly CityEconomy eco;

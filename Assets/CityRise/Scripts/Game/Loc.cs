@@ -158,7 +158,7 @@ namespace CityRise.Game
                 ["prod.arrived"] = "{0}: kamyon geldi, {1} {2} depoya indi",
                 ["prod.ingredient"] = "Hammadde {0}",
                 ["prod.recipe"] = "{0} · {1} {2} → {3}",
-                ["prod.bake"] = "Pişir ({0} sn)",
+                ["prod.bake"] = "Hazırla ({0} sn)",
                 ["prod.noslot"] = "{0} dolu",
                 ["prod.noingredient"] = "{0} yok",
                 ["prod.baking"] = "{0} hazırlanıyor ({1})",
@@ -224,6 +224,9 @@ namespace CityRise.Game
                 ["business.kafe"] = "Kafe",
                 ["business.eczane"] = "Eczane",
                 ["business.supermarket"] = "Süpermarket",
+                ["business.restoran"] = "Restoran",
+                ["business.otel"] = "Otel",
+                ["business.fabrika"] = "Gıda Fabrikası",
             },
         };
 

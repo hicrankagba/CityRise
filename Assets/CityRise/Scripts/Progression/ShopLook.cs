@@ -162,7 +162,7 @@ namespace CityRise.Progression
             new DecorItem { id = "menu", name = "Kara tahta menü", price = 200, foodOnly = true },
         };
 
-        public static readonly string[] FoodShops = { "kafe", "firin", "simit_bufesi", "manav" };
+        public static readonly string[] FoodShops = { "kafe", "firin", "simit_bufesi", "manav", "restoran" };
 
         public static Option[] Options(Group g)
         {

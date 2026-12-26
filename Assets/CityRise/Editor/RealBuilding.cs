@@ -10,7 +10,7 @@ namespace CityRise.EditorTools
     /// kiremit çatılar, klima ve çanak antenler. Her bina malzeme başına tek parçalı bir ağa birleştirilir.
     /// Binanın önü yerel +Z'ye bakar, y = 0 zemindir, ölçüler metredir.
     /// </summary>
-    public static class RealBuilding
+    public static partial class RealBuilding
     {
         public class Mats
         {

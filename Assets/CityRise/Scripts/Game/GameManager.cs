@@ -353,11 +353,25 @@ namespace CityRise.Game
             // Parke yalnızca binanın kapladığı alanda; büyük arsanın geri kalanı çimen kalır.
             var fp = catalog.Find(owned.businessId)?.footprint ?? Vector2Int.one;
             if (ground != null) ground.localScale = new Vector3(Mathf.Min(fp.x, plot.cells.width) * g.cellSize, 1f, Mathf.Min(fp.y, plot.cells.height) * g.cellSize);
+            ClearTrees(view.transform, b.transform, new Vector2(fp.x, fp.y) * (g.cellSize * 0.5f));
             view.building = b;
             ShopExterior.Apply(view.transform, owned);
             // Gece kurulan binanın pencereleri de yansın.
             if (CityRise.Life.DayNightCycle.Instance != null) CityRise.Life.DayNightCycle.Instance.Refresh();
             if (animate) StartCoroutine(Construct(b.transform.Find("Bina") ?? b.transform));
+        }
+
+        /// <summary>Boş arsanın ağaçlarından binanın oturduğu alanda kalanları kaldırır (kapıyı ve tabelayı kapatmasınlar).</summary>
+        static void ClearTrees(Transform plotView, Transform building, Vector2 half)
+        {
+            foreach (Transform t in plotView)
+            {
+                if (t == building) continue;
+                var p = building.InverseTransformPoint(t.position);
+                if (Mathf.Abs(p.x) > half.x || Mathf.Abs(p.z) > half.y) continue;
+                var r = t.GetComponentInChildren<Renderer>();
+                if (r != null && r.bounds.size.y > 2.5f) Destroy(t.gameObject);
+            }
         }
 
         /// <summary>Basit inşaat animasyonu: bina yerden yükselir ve hafifçe sekerek yerine oturur.</summary>
@@ -421,7 +435,7 @@ namespace CityRise.Game
         IEnumerator OpenInteriorRoutine(Plot plot, OwnedBusiness owned, string businessId, int level)
         {
             transitioning = true;
-            yield return ZoomTo(CoinAnchor(plot) - Vector3.up * (CoinHeight - 3f), 26f, 0.35f);
+            yield return ZoomTo(CoinAnchor(plot) - Vector3.up * (CoinHeight(plot) - 3f), 26f, 0.35f);
             yield return hud.Fade(1f, 0.2f);
 
             var ctrl = cameraController;
@@ -568,11 +582,11 @@ namespace CityRise.Game
         public Vector3 CoinAnchor(Plot plot)
         {
             var g = town.Grid;
-            return g.RectCenter(plot.cells) + Vector3.up * CoinHeight;
+            return g.RectCenter(plot.cells) + Vector3.up * CoinHeight(plot);
         }
 
         /// <summary>Para simgesinin yerden yüksekliği (daireli binaların çatısı hizası).</summary>
-        const float CoinHeight = 15f;
+        static float CoinHeight(Plot plot) => plot.occupantId == "otel" ? 24f : 15f;
 
         public Camera ActiveCamera => cameraController != null ? cameraController.cam : Camera.main;
 

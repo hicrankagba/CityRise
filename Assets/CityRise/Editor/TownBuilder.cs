@@ -28,7 +28,7 @@ namespace CityRise.EditorTools
         /// Kasaba kurulumunun sürümü. Kurulumu değiştiren her güncellemede artırılır; sahnedeki kasaba
         /// eskiyse Play'e basınca kendiliğinden yeniden kurulur (bkz. KasabaGuncelligi).
         /// </summary>
-        public const int BuildVersion = 18;
+        public const int BuildVersion = 19;
 
         const string Root = "Assets/CityRise";
         const string GeneratedDir = Root + "/Generated/Kasaba";
@@ -215,6 +215,9 @@ namespace CityRise.EditorTools
             ("kafe", "commercial/building-c", "KAFE", 8, 14_000, 2_100, 1, true),
             ("eczane", "commercial/building-a", "ECZANE", 10, 25_000, 3_400, 1, false),
             ("supermarket", "commercial/building-i", "SÜPERMARKET", 14, 60_000, 7_500, 2, false),
+            ("restoran", "commercial/building-c", "RESTORAN", 17, 110_000, 12_000, 2, false),
+            ("otel", "commercial/building-i", "OTEL", 20, 200_000, 19_000, 2, false),
+            ("fabrika", "commercial/building-i", "GIDA FABRİKASI", 25, 380_000, 32_000, 2, true),
         };
 
         /// <summary>İşletme dosyaları, katalog ve ilerleme ayarları (yoksa oluşturulur; eski sürümse güncellenir).</summary>
@@ -1465,8 +1468,12 @@ namespace CityRise.EditorTools
             fs.radiusThickness = 0f;
         }
 
+        static Material particleMat;
+
         static Material ParticleMaterial()
         {
+            // Çeşme ve bacalar aynı malzemeyi paylaşır; yeniden kurmak öncekini siler (pembe görünür).
+            if (particleMat != null) return particleMat;
             string texPath = $"{GeneratedDir}/SuDamlasi.png";
             if (!File.Exists(FullPath(texPath)))
             {
@@ -1506,7 +1513,7 @@ namespace CityRise.EditorTools
             mat.SetOverrideTag("RenderType", "Transparent");
             EditorUtility.SetDirty(mat);
             AssetDatabase.SaveAssets();
-            return mat;
+            return particleMat = mat;
         }
 
         /// <summary>"SATILIK" yazılı tabela dokusu (yazı tipi gerektirmeyen basit piksel harflerle).</summary>
@@ -1969,6 +1976,8 @@ namespace CityRise.EditorTools
             // Kodla üretilen gerçekçi yiyecekler (simit).
             foreach (var kv in FoodFactory.Ensure())
                 lib.models.Add(new CityRise.Interior.InteriorLibrary.Entry { key = "gen/" + kv.Key, prefab = kv.Value, scale = 1f });
+            foreach (var kv in RealBuilding.ProductModels(GeneratedDir + "/Yapilar", RealMats(c, "Krem", Color.white), (n, col, s) => Real(n, col, s)))
+                lib.models.Add(new CityRise.Interior.InteriorLibrary.Entry { key = "gen/" + kv.Key, prefab = kv.Value, scale = 1f });
             // Gerçekçi insanlar (Mixamo): prefablar zaten 1,72 m boyunda ve Animator'lı.
             foreach (var p in MixamoSetup.Characters())
                 lib.models.Add(new CityRise.Interior.InteriorLibrary.Entry { key = "mx/" + p.name.Replace("Insan_", ""), prefab = p, scale = 1f });
@@ -2054,6 +2063,9 @@ namespace CityRise.EditorTools
                 case "market": return L(3, RealBuilding.Style.Balkon, false, "Beyaz", 0.42f, 0.43f, 0.45f, 0.62f, 0.12f, 0.08f, 77);
                 case "kafe": return L(2, RealBuilding.Style.Cumba, true, "Yesil", 0.9f, 0.87f, 0.78f, 0.16f, 0.12f, 0.09f, 88);
                 case "eczane": return L(3, RealBuilding.Style.Balkon, false, "Krem", 0.66f, 0.6f, 0.52f, 0.06f, 0.34f, 0.2f, 98);
+                case "restoran": return L(0, RealBuilding.Style.Klasik, true, "Seftali", 0.93f, 0.88f, 0.78f, 0.42f, 0.08f, 0.07f, 101);
+                case "otel": return L(0, RealBuilding.Style.Klasik, true, "Krem", 0.96f, 0.93f, 0.86f, 0.07f, 0.1f, 0.2f, 102);
+                case "fabrika": return L(0, RealBuilding.Style.Klasik, false, "Tugla", 0.8f, 0.79f, 0.75f, 0.09f, 0.22f, 0.32f, 103);
                 default: return L(0, RealBuilding.Style.Klasik, false, "Gri", 0.5f, 0.5f, 0.5f, 0.1f, 0.25f, 0.5f, 99);
             }
         }
@@ -2166,13 +2178,73 @@ namespace CityRise.EditorTools
             // Bina arsanın arkasına yaslanır; önde kalan boşluk (masa, kasa vb.) için.
             float backEdge = size.y * 0.5f + (look.floors > 0 ? 0.75f : 0f);
             var pos = parent.TransformPoint(localPos) - rot * Vector3.forward * (backEdge - fit.y * 0.5f);
-            var go = ShopBuilding.Build(parent, "Bina", pos, rot, fit, h, id, mats, look.floors == 0);
-            ShopBuilding.Frontage(go.transform, fit, size.y * 0.5f + backEdge - fit.y, id, mats);
+            if (id == "fabrika") return FactoryFor(c, parent, pos, rot, fit, mats, look);
+            var go = ShopBuilding.Build(parent, "Bina", pos, rot, fit, h, id, mats, look.floors == 0 && id != "otel" && id != "restoran");
+            if (id != "restoran") ShopBuilding.Frontage(go.transform, fit, size.y * 0.5f + backEdge - fit.y, id, mats);
             RealBuilding.Merge(go.transform, t => t.name == "Tabela" || t.GetComponent<Renderer>().sharedMaterial == shopGlass);
             if (look.floors > 0)
                 RealBuilding.Apartments(go.transform, fit.x, fit.y, GroundFloor, look.floors, look.style, look.tiles, look.seed, RealMats(c, look.wall, look.accent));
+            if (id == "restoran")
+                RealBuilding.Restaurant(go.transform, fit.x, fit.y, GroundFloor, size.y - fit.y, Real("RestoranSemsiye", new Color(0.5f, 0.09f, 0.08f), 0.1f), RealMats(c, look.wall, look.accent));
+            if (id == "otel")
+            {
+                float top = RealBuilding.Hotel(go.transform, fit.x, fit.y, GroundFloor, 4, RealMats(c, look.wall, look.accent));
+                ShopBuilding.Sign(go.transform, new Vector3(0, top + 2.05f, fit.y * 0.5f - 0.2f), 6f, 1.2f, mats, "CatiTabela");
+            }
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
             return go;
+        }
+
+        static GameObject FactoryFor(Ctx c, Transform parent, Vector3 pos, Quaternion rot, Vector2 fit, ShopBuilding.Materials mats, Look look)
+        {
+            // Arkadaki baca ve silolar için bina 2 m öne alınır.
+            var go = new GameObject("Bina");
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(pos + rot * Vector3.forward * 2.2f, rot);
+            var mouths = RealBuilding.Factory(go.transform, fit.x, fit.y, RealMats(c, look.wall, look.accent), Real("SarmalKapi", new Color(0.5f, 0.55f, 0.6f), 0.45f, 0.3f));
+            float front = fit.y * 0.5f - 2.6f;
+            ShopBuilding.Sign(go.transform, new Vector3(2.7f, 5.35f, front + 0.12f), 7.2f, 1.1f, mats);
+            for (int i = 0; i < 3; i++) ShopBuilding.Model(go.transform, "ph/wooden_crate_0" + (1 + i % 2), new Vector3(fit.x * 0.5f - 0.6f - i * 0.95f, 0.15f, front + 2.3f + (i % 2) * 0.4f), 0.75f, mats);
+            foreach (var mouth in mouths) Smoke(go.transform, mouth);
+            return go;
+        }
+
+        /// <summary>Fabrika bacasından ince, rüzgarla savrulan duman.</summary>
+        static void Smoke(Transform parent, Vector3 local)
+        {
+            var go = new GameObject("BacaDumani");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = local;
+            go.transform.localRotation = Quaternion.Euler(-90f, 0, 0);
+            var ps = go.AddComponent<ParticleSystem>();
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = ParticleMaterial();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(4f, 6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.9f, 1.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.8f, 1.3f);
+            main.startColor = new Color(0.8f, 0.8f, 0.82f, 0.4f);
+            main.maxParticles = 60;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission;
+            em.rateOverTime = 7f;
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Cone;
+            sh.angle = 5f;
+            sh.radius = 0.3f;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.6f, 1, 2.6f));
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = 0.7f; vel.y = 0f; vel.z = 0.25f;
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.15f), new GradientAlphaKey(0, 1) });
+            col.color = grad;
         }
 
         /// <summary>Binanın ön yüzüne, kapının üstüne isim tabelası.</summary>

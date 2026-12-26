@@ -141,6 +141,9 @@ namespace CityRise.EditorTools
                 case "kafe": return (6.8f, 5.2f, 6.2f);
                 case "market": return (6.8f, 6.4f, 6.8f);
                 case "supermarket": return (15f, 12f, 7.4f);
+                case "restoran": return (13f, 7.4f, 4.95f);
+                case "otel": return (13.6f, 9.6f, 4.95f);
+                case "fabrika": return (14.2f, 10.4f, 6.6f);
                 default: return (6.4f, 5.6f, 6.0f);
             }
         }
@@ -194,7 +197,7 @@ namespace CityRise.EditorTools
         }
 
         /// <summary>Hazır modeli zemine oturtur; height: metre olarak boyu.</summary>
-        static void Model(Transform root, string key, Vector3 pos, float height, Materials m)
+        public static void Model(Transform root, string key, Vector3 pos, float height, Materials m)
         {
             var prefab = ModelFor != null ? ModelFor(key) : null;
             if (prefab == null) return;
@@ -207,6 +210,23 @@ namespace CityRise.EditorTools
             b = Bounds(go);
             var target = root.TransformPoint(pos);
             go.transform.position += new Vector3(target.x - b.center.x, target.y - b.min.y, target.z - b.center.z);
+        }
+
+        /// <summary>Tabela ("Tabela/Yazi"): oyun içinde rengi değişebilir, tente ona göre asılır (bkz. ShopExterior).</summary>
+        public static void Sign(Transform root, Vector3 pos, float sw, float sh, Materials m, string name = "Tabela")
+        {
+            var sign = new GameObject(name).transform;
+            sign.SetParent(root, false);
+            sign.localPosition = pos;
+            sign.localRotation = Quaternion.Euler(0, 180f, 0);
+            Box(sign, "Cerceve", new Vector3(0, 0, 0.02f), new Vector3(sw + 0.14f, sh + 0.12f, 0.03f), m.trim);
+            var face = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(face.GetComponent<Collider>());
+            face.name = "Yazi";
+            face.transform.SetParent(sign, false);
+            face.transform.localPosition = new Vector3(0, 0, -0.005f);
+            face.transform.localScale = new Vector3(sw, sh, 1f);
+            face.GetComponent<Renderer>().sharedMaterial = m.sign;
         }
 
         static void TrashCan(Transform root, Vector3 at, Material mat)
@@ -299,19 +319,7 @@ namespace CityRise.EditorTools
 
             // Tabela bandı: cephe boyunca; yazı ortada.
             Box(root, "TabelaBandi", new Vector3(0, (bandBottom + bandTop) * 0.5f, hd + 0.08f), new Vector3(W - 0.2f, bandTop - bandBottom, 0.16f), m.signFrame);
-            var sign = new GameObject("Tabela").transform;
-            sign.SetParent(root, false);
-            sign.localPosition = new Vector3(0, (bandBottom + bandTop) * 0.5f, hd + 0.17f);
-            sign.localRotation = Quaternion.Euler(0, 180f, 0);
-            float sw = Mathf.Min(W - 1.2f, 7.5f), sh = (bandTop - bandBottom) - 0.2f;
-            Box(sign, "Cerceve", new Vector3(0, 0, 0.02f), new Vector3(sw + 0.14f, sh + 0.12f, 0.03f), m.trim);
-            var face = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Object.DestroyImmediate(face.GetComponent<Collider>());
-            face.name = "Yazi";
-            face.transform.SetParent(sign, false);
-            face.transform.localPosition = new Vector3(0, 0, -0.005f);
-            face.transform.localScale = new Vector3(sw, sh, 1f);
-            face.GetComponent<Renderer>().sharedMaterial = m.sign;
+            Sign(root, new Vector3(0, (bandBottom + bandTop) * 0.5f, hd + 0.17f), Mathf.Min(W - 1.2f, 7.5f), (bandTop - bandBottom) - 0.2f, m);
             // Bandın altında geceleri yanan ışık şeridi (vitrini aydınlatır).
             Box(root, "TabelaIsigi", new Vector3(0, bandBottom - 0.04f, hd + 0.12f), new Vector3(W - 0.6f, 0.05f, 0.08f), m.glow);
 

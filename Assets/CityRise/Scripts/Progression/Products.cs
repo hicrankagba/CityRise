@@ -148,6 +148,55 @@ namespace CityRise.Progression
             },
         };
 
+        static Products()
+        {
+            table["restoran"] = new[]
+            {
+                new Product("corba", "Mercimek Çorbası", "gen/corba", 4, 14),
+                new Product("lahmacun", "Lahmacun", "gen/lahmacun", 5, 18),
+                new Product("kebap", "Adana Kebap", "gen/kebap", 15, 48),
+                new Product("baklava", "Baklava", "gen/baklava", 8, 26),
+                new Product("ayran", "Ayran", "gen/ayran", 3, 9),
+            };
+            table["otel"] = new[]
+            {
+                new Product("oda_tek", "Tek Kişilik Oda", "gen/yatak_tek", 40, 140),
+                new Product("oda_cift", "Çift Kişilik Oda", "gen/yatak_cift", 60, 220),
+                new Product("oda_suit", "Kral Dairesi", "gen/yatak_suit", 150, 520),
+                new Product("kahvalti", "Kahvaltı", "ph/croissant", 12, 40),
+                new Product("minibar", "Minibar", "ph/wine_bottles_01", 15, 45),
+            };
+            table["fabrika"] = new[]
+            {
+                new Product("salca", "Salça", "gen/koli_salca", 60, 210),
+                new Product("makarna", "Makarna", "gen/koli_makarna", 50, 180),
+                new Product("meyve_suyu", "Meyve Suyu", "gen/koli_meyvesuyu", 70, 240),
+                new Product("konserve_koli", "Konserve", "gen/koli_konserve", 90, 300),
+                new Product("biskuvi", "Bisküvi", "gen/koli_biskuvi", 80, 270),
+            };
+            recipes["restoran"] = new[]
+            {
+                new Recipe("corba", "sebze", 1, 10, 30, "Mutfak"),
+                new Recipe("lahmacun", "un", 2, 8, 50, "Mutfak"),
+                new Recipe("kebap", "et", 3, 6, 75, "Mutfak"),
+                new Recipe("baklava", "un", 3, 6, 90, "Mutfak"),
+            };
+            recipes["otel"] = new[]
+            {
+                new Recipe("oda_tek", "carsaf", 2, 4, 45, "Kat görevlisi"),
+                new Recipe("oda_cift", "carsaf", 2, 3, 60, "Kat görevlisi"),
+                new Recipe("oda_suit", "carsaf", 4, 2, 100, "Kat görevlisi"),
+            };
+            recipes["fabrika"] = new[]
+            {
+                new Recipe("salca", "domates_kasa", 4, 8, 60, "Üretim bandı"),
+                new Recipe("makarna", "bugday", 3, 8, 50, "Üretim bandı"),
+                new Recipe("meyve_suyu", "meyve_kasa", 4, 8, 70, "Üretim bandı"),
+                new Recipe("konserve_koli", "domates_kasa", 6, 8, 90, "Üretim bandı"),
+                new Recipe("biskuvi", "bugday", 5, 8, 80, "Üretim bandı"),
+            };
+        }
+
         static Product[] Supermarket()
         {
             if (table.TryGetValue("supermarket", out var s)) return s;
@@ -167,6 +216,12 @@ namespace CityRise.Progression
             new Product("un", "Un", "ph/cardboard_box_01", 3, 0),
             new Product("kahve_cekirdegi", "Çekirdek", "ph/jug_01", 4, 0),
             new Product("cay_yapragi", "Kuru Çay", "ph/long_life_food", 3, 0),
+            new Product("sebze", "Sebze", "food/onion", 6, 0),
+            new Product("et", "Et", "food/meat-ribs", 14, 0),
+            new Product("carsaf", "Çarşaf", "gen/carsaf", 60, 0),
+            new Product("domates_kasa", "Domates", "food/tomato", 60, 0),
+            new Product("bugday", "Buğday", "gen/cuval", 65, 0),
+            new Product("meyve_kasa", "Meyve", "ph/food_apple_01", 70, 0),
         };
 
         static readonly Dictionary<string, Recipe[]> recipes = new Dictionary<string, Recipe[]>

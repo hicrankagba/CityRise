@@ -32,6 +32,9 @@ namespace CityRise.Interior
                 case "kafe": return new Vector2(9f, 7f);
                 case "market": return new Vector2(12f, 9f);
                 case "supermarket": return new Vector2(16f, 12f);
+                case "restoran": return new Vector2(13f, 9f);
+                case "otel": return new Vector2(14f, 10f);
+                case "fabrika": return new Vector2(15f, 10f);
                 case "belediye": return new Vector2(11f, 8f);
                 default: return new Vector2(8f, 6f);
             }
@@ -58,7 +61,8 @@ namespace CityRise.Interior
             var b = new InteriorBuilder(lib, go.transform, size, businessId.GetHashCode() ^ level);
             b.style = StyleFor(businessId);
             b.look = look;
-            if (products != null && products.Length > 0)
+            // Otelin ürünü oda: yatak modeli raflara dizilmez.
+            if (businessId != "otel" && products != null && products.Length > 0)
             {
                 // Yalnızca kütüphanede modeli olan ürünler.
                 var ok = new List<string>();
@@ -80,6 +84,9 @@ namespace CityRise.Interior
                 case "kafe": b.Kafe(level); break;
                 case "eczane": b.Eczane(level); break;
                 case "berber": b.Berber(level); break;
+                case "restoran": b.Restoran(level); break;
+                case "otel": b.Otel(level); break;
+                case "fabrika": b.Fabrika(level); break;
                 case "belediye": b.Belediye(level); break;
                 default: b.Bakkal(level); break;
             }
@@ -464,6 +471,26 @@ namespace CityRise.Interior
                     s.frame = new Color(0.3f, 0.42f, 0.22f);
                     s.woodWainscot = true; s.wainscotHeight = 1.1f; s.wallMenu = true;
                     break;
+                case "restoran":
+                    // Ocakbaşı havası: ahşap zemin ve kaplama, sıcak ışık.
+                    s.floor = FloorKind.Planks; s.wall = new Color(0.93f, 0.82f, 0.68f);
+                    s.wainscot = new Color(0.4f, 0.22f, 0.14f); s.trim = new Color(0.25f, 0.13f, 0.08f);
+                    s.frame = new Color(0.22f, 0.13f, 0.08f); s.lamp = "ph/hanging_industrial_lamp";
+                    s.woodWainscot = true; s.wainscotHeight = 1.2f; s.warm = true; s.wallMenu = true; s.persianRug = true;
+                    break;
+                case "otel":
+                    // Otel lobisi: mermer zemin, koyu ahşap, İran halısı.
+                    s.floor = FloorKind.Marble; s.wall = new Color(0.95f, 0.9f, 0.8f);
+                    s.wainscot = new Color(0.33f, 0.2f, 0.13f); s.trim = new Color(0.7f, 0.52f, 0.25f);
+                    s.frame = new Color(0.3f, 0.19f, 0.12f);
+                    s.woodWainscot = true; s.wainscotHeight = 1.25f; s.persianRug = true;
+                    break;
+                case "fabrika":
+                    // Üretim holü: karo zemin, tuğla alt duvar, beyaz ışık.
+                    s.wall = new Color(0.86f, 0.88f, 0.9f); s.wainscot = new Color(0.35f, 0.4f, 0.45f);
+                    s.trim = new Color(0.92f, 0.68f, 0.1f); s.frame = new Color(0.16f, 0.17f, 0.19f);
+                    s.lamp = "ph/hanging_industrial_lamp"; s.brickWainscot = true; s.wainscotHeight = 1.3f; s.cool = true;
+                    break;
                 case "belediye":
                     s.floor = FloorKind.Parquet; s.wall = new Color(0.94f, 0.92f, 0.88f);
                     s.wainscot = new Color(0.45f, 0.3f, 0.2f);
@@ -650,7 +677,7 @@ namespace CityRise.Interior
         }
 
         /// <summary>Market reyon adları (tabela dokuları sahne kurulurken bunlardan üretilir; sonuncusu manav köşesi).</summary>
-        public static readonly string[] AisleNames = { "GIDA", "TEMİZLİK", "KONSERVE", "İÇECEK", "MEYVE SEBZE", "KASA" };
+        public static readonly string[] AisleNames = { "GIDA", "TEMİZLİK", "KONSERVE", "İÇECEK", "MEYVE SEBZE", "KASA", "RESEPSİYON", "MUTFAK", "ÜRETİM" };
         static readonly string[] MarketAisles = { "GIDA", "TEMİZLİK", "KONSERVE", "İÇECEK" };
 
         /// <summary>Raf sırasının üstünde asılı reyon tabelası: çerçeve ve iki yüzünde yazı.</summary>
@@ -770,7 +797,7 @@ namespace CityRise.Interior
             if (D("hali") && IsFree(0.2f, -HalfD + 1.5f, 0.3f, people: false))
                 Rug(new Vector3(0.2f, 0, -HalfD + 1.5f), style.persianRug ? new Vector2(Mathf.Min(3.4f, size.x - 2.4f), 2.2f) : new Vector2(Mathf.Min(3.2f, size.x - 2.4f), 1.7f));
             // Kara tahta menü: yeme-içme dükkanları, girişe yakın.
-            if (D("menu") && (id == "kafe" || id == "firin" || id == "simit_bufesi" || id == "manav"))
+            if (D("menu") && (id == "kafe" || id == "firin" || id == "simit_bufesi" || id == "manav" || id == "restoran"))
                 foreach (var spot in new[] { new Vector2(HalfW - 0.8f, -HalfD + 2.2f), new Vector2(-HalfW + 0.7f, -HalfD + 1.6f), new Vector2(0.5f - HalfW * 0.3f, -HalfD + 0.7f) })
                     if (IsFree(spot.x, spot.y, 0.7f)) { Place("ph/standing_chalkboard_01", spot.x, spot.y, Front + Left * 0.4f, 0f, 0.8f); break; }
             // Eczane: arka duvarda yeşil haç.
@@ -1188,7 +1215,7 @@ namespace CityRise.Interior
                 case "kasap": items = Meats; break;
                 case "eczane": items = Pharmacy; break;
                 case "berber": items = new[] { "ph/multi_cleaner_bottle", "ph/jug_01" }; break;
-                case "belediye": return;
+                case "belediye": case "restoran": case "otel": case "fabrika": return;
                 default: items = Groceries; break;
             }
             bool island = id == "market" || id == "supermarket" || id == "bakkal" || id == "eczane";
@@ -1438,6 +1465,212 @@ namespace CityRise.Interior
             Checkout(-HalfW + 1.4f, -HalfD + 1.4f, Right, 1.5f);
             Plants();
             Customers(1 + level / 2, -HalfW + 1f, HalfW - 2f, -HalfD + 0.8f, 0f);
+        }
+
+        /// <summary>Restoran: arkada açık mutfak (ocaklar, davlumbaz, tezgah), önde örtülü masalar.</summary>
+        void Restoran(int level)
+        {
+            var steel = Flat("Celik", new Color(0.72f, 0.74f, 0.76f), 0.75f);
+            var dark = Flat("OcakSiyah", new Color(0.08f, 0.08f, 0.09f), 0.5f);
+            var fire = Glow("OcakAtesi", new Color(1f, 0.42f, 0.1f), 2.2f);
+            int stoves = Mathf.Clamp(2 + level / 2, 2, 4);
+            for (int i = 0; i < stoves; i++)
+            {
+                float x = -HalfW + 0.9f + i * 1.25f, z = HalfD - 0.45f;
+                furniture.Add(Box("Ocak", new Vector3(x, 0.45f, z), new Vector3(1.15f, 0.9f, 0.75f), steel));
+                Box("OcakUst", new Vector3(x, 0.915f, z), new Vector3(1.15f, 0.03f, 0.75f), dark);
+                Box("FirinCami", new Vector3(x, 0.45f, z - 0.38f), new Vector3(0.8f, 0.42f, 0.02f), dark);
+                Box("FirinKulp", new Vector3(x, 0.72f, z - 0.41f), new Vector3(0.8f, 0.03f, 0.04f), steel);
+                foreach (float dx in new[] { -0.28f, 0.28f }) Box("Alev", new Vector3(x + dx, 0.94f, z), new Vector3(0.26f, 0.02f, 0.26f), fire);
+                // Tencere.
+                var pot = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Object.Destroy(pot.GetComponent<Collider>());
+                pot.name = "Tencere";
+                pot.transform.SetParent(root, false);
+                pot.transform.localPosition = new Vector3(x + (i % 2 == 0 ? -0.28f : 0.28f), 1.07f, z);
+                pot.transform.localScale = new Vector3(0.34f, 0.12f, 0.34f);
+                pot.GetComponent<Renderer>().sharedMaterial = steel;
+            }
+            float kw = stoves * 1.25f, kx = -HalfW + 0.28f + kw * 0.5f;
+            Box("Davlumbaz", new Vector3(kx, 2.05f, HalfD - 0.45f), new Vector3(kw, 0.3f, 0.85f), steel);
+            Box("DavlumbazIsik", new Vector3(kx, 1.89f, HalfD - 0.45f), new Vector3(kw - 0.3f, 0.02f, 0.2f), Glow("DavlumbazIsigi", new Color(1f, 0.9f, 0.7f), 1.8f));
+            Fridge(-HalfW + kw + 0.95f, HalfD - 0.45f, Front);
+            FillShelf(Place("ph/painted_wooden_shelves", HalfW - 0.6f, HalfD - 0.3f, Front), new[] { "ph/jug_01", "ph/long_life_food" }, 0.7f);
+            // Servis tezgahı: hazır tabaklar vitrinde.
+            Vitrine(kx + 0.2f, HalfD - 2.3f, Mathf.Min(kw, 4.4f), new[] { "gen/kebap", "gen/baklava", "gen/lahmacun" }, new Color(0.3f, 0.17f, 0.1f));
+            AisleSign(kx, HalfD - 2.3f, "MUTFAK", new Color(0.6f, 0.2f, 0.1f));
+            Place("mm/employee", kx - 1f, HalfD - 1.45f, Front);
+            Place("mm/employee", kx + 1.1f, HalfD - 1.3f, Back);
+            Checkout(HalfW - 1.5f, HalfD - 2.6f, Front, 1.7f);
+            // Masalar: beyaz örtü, dört sandalye, tabaklar.
+            var cloth = Flat("MasaOrtusu", new Color(0.93f, 0.91f, 0.86f), 0.15f);
+            var runner = Flat("MasaKosu", new Color(0.55f, 0.1f, 0.09f), 0.15f);
+            string[] dishes = Items(new[] { "gen/kebap", "gen/corba", "gen/lahmacun", "gen/baklava" });
+            int tables = Mathf.Clamp(3 + level, 3, 8);
+            for (int i = 0; i < tables; i++)
+            {
+                float x = -HalfW + 1.9f + (i % 4) * 3.05f, z = -0.3f - (i / 4) * 2.45f;
+                furniture.Add(Box("Masa", new Vector3(x, 0.735f, z), new Vector3(1.2f, 0.05f, 0.85f), cloth));
+                Box("OrtuSarkan", new Vector3(x, 0.6f, z), new Vector3(1.19f, 0.25f, 0.84f), cloth);
+                Box("MasaKosu", new Vector3(x, 0.763f, z), new Vector3(0.3f, 0.006f, 0.86f), runner);
+                Box("MasaAyak", new Vector3(x, 0.3f, z), new Vector3(0.14f, 0.6f, 0.14f), dark);
+                Place("ph/gallinera_chair", x - 0.95f, z, Right);
+                Place("ph/gallinera_chair", x + 0.95f, z, Left);
+                Place(dishes[i % dishes.Length], x - 0.36f, z, Right, 0.765f);
+                Place(dishes[(i + 1) % dishes.Length], x + 0.36f, z, Left, 0.765f);
+                if (i % 3 != 2) SeatedCustomer(x - 0.95f, z, Right);
+                if (i % 2 == 0) SeatedCustomer(x + 0.95f, z, Left);
+            }
+            Plants();
+            Customers(2 + level / 2, -HalfW + 1f, HalfW - 1f, -HalfD + 0.6f, -HalfD + 1.2f);
+        }
+
+        /// <summary>Otel: solda resepsiyon ve oturma köşesi, sağda bölmelerle ayrılmış odalar (seviyeyle artar).</summary>
+        void Otel(int level)
+        {
+            var wood = Flat("OtelAhsap", new Color(0.26f, 0.15f, 0.09f), 0.55f);
+            var gold = Flat("OtelPirinc", new Color(0.83f, 0.62f, 0.28f), 0.85f);
+            // Resepsiyon.
+            float rx = -HalfW + 2.6f, rz = HalfD - 1.75f;
+            float top = Counter(rx, rz, 3.8f, 0.75f, new Color(0.3f, 0.17f, 0.1f), new Color(0.9f, 0.88f, 0.84f));
+            Box("ResepsiyonPirinc", new Vector3(rx, 0.82f, rz - 0.39f), new Vector3(3.8f, 0.05f, 0.02f), gold);
+            for (int i = 0; i < 6; i++) Box("ResepsiyonPano", new Vector3(rx - 1.6f + i * 0.64f, 0.45f, rz - 0.385f), new Vector3(0.5f, 0.55f, 0.02f), wood);
+            Place("ph/CashRegister_01", rx + 1.3f, rz, Front, top);
+            Box("Zil", new Vector3(rx + 0.2f, top + 0.03f, rz - 0.15f), new Vector3(0.09f, 0.06f, 0.09f), gold);
+            Place("ph/potted_plant_04", rx - 1.55f, rz, Front, top, 1f);
+            AisleSign(rx, rz, "RESEPSİYON", new Color(0.3f, 0.2f, 0.1f));
+            Place("mm/employee", rx - 0.4f, rz + 0.8f, Front);
+            if (level >= 3) Place("mm/employee", rx + 0.9f, rz + 0.8f, Front);
+            // Anahtar dolabı.
+            Box("AnahtarDolabi", new Vector3(rx, 1.55f, HalfD - 0.07f), new Vector3(2.6f, 0.75f, 0.1f), wood);
+            for (int i = 0; i < 10; i++) for (int j = 0; j < 3; j++)
+            {
+                Box("AnahtarGoz", new Vector3(rx - 1.17f + i * 0.26f, 1.31f + j * 0.24f, HalfD - 0.125f), new Vector3(0.21f, 0.19f, 0.01f), Flat("AnahtarGozu", new Color(0.12f, 0.07f, 0.05f), 0.2f));
+                if ((i * 3 + j) % 4 != 0) Box("Anahtar", new Vector3(rx - 1.17f + i * 0.26f, 1.3f + j * 0.24f, HalfD - 0.14f), new Vector3(0.035f, 0.11f, 0.015f), gold);
+            }
+            registerSpot = new Vector3(rx + 0.2f, 0, rz - 1f);
+            // Oturma köşesi: halı, koltuklar, sehpa.
+            float lx = -HalfW + 2.6f, lz = -HalfD + 2.1f;
+            Rug(new Vector3(lx, 0, lz), new Vector2(3.8f, 2.6f));
+            Place("ph/round_wooden_table_02", lx, lz, Front, 0f, 0.7f);
+            Place("ph/modern_arm_chair_01", lx - 1.35f, lz, Right);
+            Place("ph/modern_arm_chair_01", lx + 1.35f, lz, Left);
+            Place("ph/modern_arm_chair_01", lx, lz + 1.25f, Front);
+            SeatedCustomer(lx - 1.35f, lz, Right);
+            // Bavullar.
+            var bagColors = new[] { new Color(0.45f, 0.12f, 0.1f), new Color(0.12f, 0.2f, 0.34f), new Color(0.42f, 0.28f, 0.15f) };
+            for (int i = 0; i < 3; i++)
+            {
+                var p = new Vector3(rx + 2.35f, 0, rz - 0.4f - i * 0.36f);
+                furniture.Add(Box("Bavul", p + Vector3.up * (0.33f - i * 0.04f), new Vector3(0.45f, 0.56f - i * 0.08f, 0.26f), Flat("Bavul", bagColors[i], 0.4f)));
+                Box("BavulKol", p + Vector3.up * (0.7f - i * 0.08f), new Vector3(0.2f, 0.16f, 0.03f), Flat("BavulKolu", new Color(0.1f, 0.1f, 0.1f), 0.5f));
+            }
+            // Odalar: sağ duvar boyunca, aralarında bölme duvarı.
+            string[] beds = { "gen/yatak_cift", "gen/yatak_tek", "gen/yatak_suit" };
+            var wallMat = Tinted(lib.wallInside, new Color(0.84f, 0.8f, 0.72f));
+            int rooms = level >= 4 ? 3 : 2;
+            float rd = (size.y - 0.4f) / 3f, inner = HalfW - 5.2f;
+            for (int i = 0; i < 3; i++)
+            {
+                float z = HalfD - rd * (i + 0.5f);
+                if (i > 0) furniture.Add(Box("OdaBolme", new Vector3((HalfW + inner) * 0.5f, 0.75f, z + rd * 0.5f), new Vector3(HalfW - inner, 1.5f, 0.1f), wallMat));
+                if (i > 0) Box("OdaBolmeUst", new Vector3((HalfW + inner) * 0.5f, 1.52f, z + rd * 0.5f), new Vector3(HalfW - inner, 0.05f, 0.14f), wood);
+                // Odanın lobiye bakan alçak duvarı, kapı boşluğuyla.
+                furniture.Add(Box("OdaOnDuvar", new Vector3(inner, 0.75f, z + rd * 0.28f), new Vector3(0.1f, 1.5f, rd * 0.44f), wallMat));
+                Box("OdaOnUst", new Vector3(inner, 1.52f, z + rd * 0.28f), new Vector3(0.14f, 0.05f, rd * 0.44f), wood);
+                Box("OdaNo", new Vector3(inner - 0.06f, 1.2f, z + 0.1f), new Vector3(0.02f, 0.16f, 0.22f), gold);
+                if (i >= rooms)
+                {
+                    // Hazırlanan oda: çarşaf arabası ve koliler.
+                    for (int j = 0; j < 3; j++) Place("ph/cardboard_box_01", HalfW - 1f - j * 0.8f, z, Left);
+                    Place("gen/carsaf", HalfW - 3.4f, z, Left);
+                    continue;
+                }
+                Rug(new Vector3(HalfW - 2.6f, 0, z), new Vector2(3.2f, 2.2f));
+                PlaceBed(beds[level >= 3 && i == 0 ? 2 : i % 2], HalfW - 1.25f, z);
+                foreach (float s in new[] { -1.22f, 1.22f })
+                {
+                    furniture.Add(Box("Komodin", new Vector3(HalfW - 0.35f, 0.27f, z + s), new Vector3(0.42f, 0.54f, 0.4f), wood));
+                    Box("AbajurAyak", new Vector3(HalfW - 0.35f, 0.64f, z + s), new Vector3(0.05f, 0.2f, 0.05f), gold);
+                    Box("Abajur", new Vector3(HalfW - 0.35f, 0.83f, z + s), new Vector3(0.24f, 0.2f, 0.24f), Glow("Abajur", new Color(1f, 0.82f, 0.55f), 1.5f));
+                }
+                Place("ph/ArmChair_01", inner + 0.8f, z + 0.85f, Front, 0f, 0.9f);
+            }
+            Plants();
+            Customers(2 + level / 2, -HalfW + 1f, inner - 0.6f, -0.8f, 0.8f);
+        }
+
+        /// <summary>Yatağı başlığı sağ duvara gelecek şekilde koyar (model -Z'den +Z'ye uzanır, başlık +Z'de).</summary>
+        void PlaceBed(string key, float x, float z)
+        {
+            var bed = Place(key, x, z, Left);
+            if (bed != null) bed.transform.localRotation = Quaternion.Euler(0, 90f, 0);
+        }
+
+        /// <summary>Fabrika: hareketli üretim bantları, makineler, palet yığınları, çalışanlar.</summary>
+        void Fabrika(int level)
+        {
+            var frame = Flat("BantGovde", new Color(0.24f, 0.36f, 0.46f), 0.5f);
+            var belt = Flat("BantKayis", new Color(0.09f, 0.09f, 0.1f), 0.25f);
+            var steel = Flat("Celik", new Color(0.72f, 0.74f, 0.76f), 0.75f);
+            var warn = Flat("Uyari", new Color(0.93f, 0.68f, 0.08f), 0.4f);
+            var green = Glow("PanelYesil", new Color(0.2f, 1f, 0.4f), 1.6f);
+            string[] goods = Items(new[] { "gen/koli_salca", "gen/koli_makarna", "gen/koli_konserve", "gen/koli_biskuvi" });
+            int lines = level >= 3 ? 3 : 2;
+            float length = size.x - 5.2f, bx = 0.5f;
+            for (int i = 0; i < lines; i++)
+            {
+                float z = HalfD - 1.5f - i * 2.35f;
+                furniture.Add(Box("BantGovde", new Vector3(bx, 0.68f, z), new Vector3(length, 0.2f, 0.7f), frame));
+                Box("BantKayis", new Vector3(bx, 0.79f, z), new Vector3(length, 0.02f, 0.58f), belt);
+                foreach (float s in new[] { -0.33f, 0.33f }) Box("BantKenar", new Vector3(bx, 0.82f, z + s), new Vector3(length, 0.07f, 0.04f), steel);
+                for (float x = -length * 0.5f + 0.4f; x < length * 0.5f; x += 1.5f) foreach (float s in new[] { -0.27f, 0.27f })
+                    Box("BantAyak", new Vector3(bx + x, 0.29f, z + s), new Vector3(0.08f, 0.58f, 0.08f), frame);
+                // Bandın üstünde ilerleyen ürünler.
+                var mover = new GameObject("Bant").AddComponent<CityRise.Life.ConveyorBelt>();
+                mover.transform.SetParent(root, false);
+                mover.transform.localPosition = new Vector3(bx, 0.8f, z);
+                mover.length = length - 0.6f;
+                mover.speed = 0.3f + 0.05f * i;
+                int n = Mathf.RoundToInt(mover.length / 0.85f * Mathf.Max(0.25f, stock));
+                for (int j = 0; j < n; j++)
+                {
+                    var item = Place(goods[(i + (j / 3)) % goods.Length], bx, z, Front, 0.8f);
+                    if (item == null) continue;
+                    item.transform.SetParent(mover.transform, false);
+                    item.transform.localPosition = new Vector3(-mover.length * 0.5f + j * mover.length / n, 0, 0);
+                }
+                // Baştaki makine ve ortadaki paketleme tüneli.
+                float mx = bx - length * 0.5f - 0.55f;
+                furniture.Add(Box("Makine", new Vector3(mx, 0.95f, z), new Vector3(1.3f, 1.9f, 1.25f), steel));
+                Box("MakineBant", new Vector3(mx, 1.62f, z), new Vector3(1.32f, 0.1f, 1.27f), warn);
+                Box("MakineBaca", new Vector3(mx, 2.5f, z), new Vector3(0.28f, 1.2f, 0.28f), steel);
+                Box("MakinePanel", new Vector3(mx, 1.2f, z - 0.635f), new Vector3(0.55f, 0.4f, 0.03f), belt);
+                for (int j = 0; j < 3; j++) Box("PanelIsik", new Vector3(mx - 0.16f + j * 0.16f, 1.28f, z - 0.655f), new Vector3(0.07f, 0.07f, 0.02f), j == 2 ? Glow("PanelKirmizi", new Color(1f, 0.25f, 0.15f), 1.6f) : green);
+                foreach (float s in new[] { -0.46f, 0.46f }) Box("TunelYan", new Vector3(bx + 0.9f, 1.05f, z + s), new Vector3(1.3f, 0.95f, 0.08f), frame);
+                Box("TunelUst", new Vector3(bx + 0.9f, 1.5f, z), new Vector3(1.3f, 0.22f, 1f), frame);
+                Box("TunelIsik", new Vector3(bx + 0.9f, 1.4f, z - 0.505f), new Vector3(1.0f, 0.05f, 0.02f), green);
+                Place("mm/employee", bx - 1.3f, z - 0.85f, Back);
+                if (level >= 2 || i == 0) Place("mm/employee", bx + 2.6f, z - 0.85f, Back);
+                Pallet(HalfW - 0.85f, z, goods[i % goods.Length], 3);
+            }
+            AisleSign(bx, HalfD - 1.5f, "ÜRETİM", new Color(0.2f, 0.3f, 0.4f));
+            for (int i = 0; i < 3 + level / 2; i++) Pallet(HalfW - 0.9f - i * 1.35f, -HalfD + 1f, goods[(i + 1) % goods.Length], 2 + i % 2);
+            // Yerde sarı yürüyüş çizgileri.
+            foreach (float z in new[] { -HalfD + 1.95f, -HalfD + 2.05f + 0.75f }) Box("YerCizgisi", new Vector3(0, 0.004f, z), new Vector3(size.x - 0.6f, 0.008f, 0.07f), warn);
+            Checkout(-HalfW + 1.4f, -HalfD + 1.4f, Right, 1.6f);
+            Customers(2, -HalfW + 3f, 0f, -HalfD + 0.8f, -HalfD + 1.8f);
+        }
+
+        /// <summary>Ahşap palet üstünde koliler (stok azaldıkça alçalır).</summary>
+        void Pallet(float x, float z, string item, int layers)
+        {
+            var wood = Flat("Palet", new Color(0.62f, 0.45f, 0.28f), 0.15f);
+            furniture.Add(Box("Palet", new Vector3(x, 0.12f, z), new Vector3(1.1f, 0.04f, 0.9f), wood));
+            for (int i = 0; i < 3; i++) Box("PaletAyak", new Vector3(x, 0.05f, z - 0.38f + i * 0.38f), new Vector3(1.1f, 0.1f, 0.1f), wood);
+            int show = Mathf.CeilToInt(layers * stock);
+            for (int l = 0; l < show; l++)
+                for (int i = 0; i < 4; i++) Place(item, x + (i % 2 - 0.5f) * 0.48f, z + (i / 2 - 0.5f) * 0.38f, Front, 0.31f + l * 0.302f - 0.17f);
         }
 
         /// <summary>Belediye: vezne, ofis masaları, dosya rafları, bekleme koltukları.</summary>

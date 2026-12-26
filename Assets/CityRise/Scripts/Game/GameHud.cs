@@ -567,12 +567,12 @@ namespace CityRise.Game
                 icon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -2), new Vector2(118, 112));
                 icon.texture = ProductIcons.Get(game.interiorLibrary, p.model);
                 icon.raycastTarget = false;
-                Shadowed(UIKit.Label("Ad", card, p.name, 23, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold))
+                Fitted(UIKit.Label("Ad", card, p.name, 23, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold))
                     .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(cw - 6, 30));
                 string priceText = isIngredient ? Loc.T("prod.ingredient", Loc.Money(p.cost))
                     : recipe != null ? Loc.T("prod.recipe", Loc.Money(p.price), recipe.ingredientAmount, Products.Ingredient(recipe.ingredient)?.name, recipe.output)
                     : Loc.T("prod.price", Loc.Money(p.price), Loc.Money(p.cost));
-                Shadowed(UIKit.Label("Fiyat", card, priceText, 18, new Color(1, 1, 1, 0.92f), TextAnchor.MiddleCenter))
+                Fitted(UIKit.Label("Fiyat", card, priceText, 18, new Color(1, 1, 1, 0.92f), TextAnchor.MiddleCenter))
                     .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(cw - 6, 22));
                 // Stok çubuğu.
                 if (isIngredient)
@@ -626,6 +626,16 @@ namespace CityRise.Game
         }
 
         /// <summary>Yarı saydam zemin üstünde okunurluk için yazıya hafif gölge.</summary>
+        /// <summary>Uzun yazı alt satıra taşıp komşu yazıya binmesin: tek satıra sığacak kadar küçülür.</summary>
+        static Text Fitted(Text t)
+        {
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = 11;
+            t.resizeTextMaxSize = t.fontSize;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            return Shadowed(t);
+        }
+
         static Text Shadowed(Text t)
         {
             var sh = t.gameObject.AddComponent<Shadow>();

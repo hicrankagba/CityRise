@@ -12,6 +12,7 @@ namespace CityRise.Progression
     {
         public const double Multiplier = 2.0;
 
+        // İleri aşama işletmeleri (restoran, otel, fabrika) sırada yok: yeni oyuncu o hafta etkinliksiz kalırdı.
         static readonly string[] Rotation =
         {
             "simit_bufesi", "bakkal", "manav", "firin", "kafe", "kasap", "berber", "market", "eczane", "supermarket",

@@ -24,6 +24,8 @@ namespace CityRise.Progression
         OwnCount,
         /// <summary>Şu seviyeye ulaş.</summary>
         ReachLevel,
+        /// <summary>Bir dükkanın memnuniyet puanını şu yıldıza çıkar.</summary>
+        Rating,
     }
 
     [Serializable]
@@ -79,6 +81,7 @@ namespace CityRise.Progression
             new MissionDef("seviye3_isletme", MissionKind.UpgradeTo, 3, 1_200, 120),
             new MissionDef("seviye_5", MissionKind.ReachLevel, 5, 1_500, 0),
             new MissionDef("topla_5000", MissionKind.CollectCash, 5_000, 1_500, 150),
+            new MissionDef("dort_yildiz", MissionKind.Rating, 4, 2_000, 150),
             new MissionDef("firin", MissionKind.OwnBusiness, 1, 2_000, 150, "firin"),
             new MissionDef("bes_isletme", MissionKind.OwnCount, 5, 2_500, 200),
             new MissionDef("kafe", MissionKind.OwnBusiness, 1, 3_000, 250, "kafe"),
@@ -117,6 +120,7 @@ namespace CityRise.Progression
                 Evaluate();
             };
             eco.LeveledUp += (level, unlocked) => Evaluate();
+            eco.StockChanged += b => { if (Profile.missions.Exists(p => !announced.Contains(p.id) && Def(p.id)?.kind == MissionKind.Rating && IsDone(p))) Evaluate(); };
             Fill();
             // Kayıttan dönüşte zaten tamamlanmış olanlar yeniden duyurulmasın.
             foreach (var p in Profile.missions) if (IsDone(p)) announced.Add(p.id);
@@ -166,6 +170,10 @@ namespace CityRise.Progression
                 case MissionKind.UpgradeTo:
                     v = 0;
                     foreach (var b in Profile.businesses) v = Math.Max(v, b.level);
+                    break;
+                case MissionKind.Rating:
+                    v = 0;
+                    foreach (var b in Profile.businesses) v = Math.Max(v, (long)Math.Floor(b.bestRating));
                     break;
                 default: v = p.value; break;
             }

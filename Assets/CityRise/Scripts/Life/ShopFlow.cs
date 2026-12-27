@@ -109,6 +109,7 @@ namespace CityRise.Life
 
         public void Lost(ShopCustomer c, Product p)
         {
+            eco.Rate(owned, Satisfaction.LostPenalty);
             Popup?.Invoke(c.transform.position + Vector3.up * 2.2f, Loc.T("live.lost", p.name), new Color(1f, 0.45f, 0.4f));
         }
 
@@ -133,6 +134,7 @@ namespace CityRise.Life
             var p = c.Wanted;
             if (p != null && eco.SellOne(owned.plotId, p.id, tip))
             {
+                if (tip > 0) eco.Rate(owned, Satisfaction.ServedBonus);
                 if (tip > 0) Popup?.Invoke(c.transform.position + Vector3.up * 2.4f, Loc.T("live.tip"), new Color(1f, 0.9f, 0.3f));
                 c.Paid();
             }

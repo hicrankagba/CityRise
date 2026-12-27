@@ -30,6 +30,65 @@ namespace CityRise.Game
         public static Sprite Plain => plain != null ? plain : (plain = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f));
         public static Sprite Circle => circle != null ? circle : (circle = MakeSprite(128, 64, true));
 
+        static Sprite star;
+        /// <summary>Beş köşeli yıldız (yazı tipine bağlı olmasın diye çizilir).</summary>
+        public static Sprite Star => star != null ? star : (star = MakeStar(96));
+
+        static Sprite MakeStar(int size)
+        {
+            var pts = new Vector2[10];
+            for (int i = 0; i < 10; i++)
+            {
+                float a = Mathf.PI * 0.5f + i * Mathf.PI / 5f, r = size * (i % 2 == 0 ? 0.49f : 0.225f);
+                pts[i] = new Vector2(size * 0.5f + Mathf.Cos(a) * r, size * 0.475f + Mathf.Sin(a) * r);
+            }
+            bool Inside(float x, float y)
+            {
+                bool c = false;
+                for (int i = 0, j = 9; i < 10; j = i++)
+                    if (pts[i].y > y != pts[j].y > y && x < (pts[j].x - pts[i].x) * (y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x) c = !c;
+                return c;
+            }
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int hit = 0;
+                for (int s = 0; s < 16; s++) if (Inside(x + (s % 4 + 0.5f) / 4f, y + (s / 4 + 0.5f) / 4f)) hit++;
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(hit * 255 / 16));
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>Yan yana beş yıldız; dolu kısım puana göre (yarım yıldız da olur). Dönen dizi SetStars'a verilir.</summary>
+        public static Image[] Stars(Transform parent, Vector2 anchor, Vector2 pivot, Vector2 pos, float size, Color empty)
+        {
+            var row = Rect("Yildizlar", parent).Place(anchor, pivot, pos, new Vector2(size * 5.4f, size));
+            var fills = new Image[5];
+            for (int i = 0; i < 5; i++)
+            {
+                var at = new Vector2(i * size * 1.1f, 0);
+                var back = Box("Bos", row, empty, Star);
+                back.raycastTarget = false;
+                back.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), at, new Vector2(size, size));
+                var fill = Box("Dolu", row, new Color(1f, 0.76f, 0.16f), Star);
+                fill.raycastTarget = false;
+                fill.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), at, new Vector2(size, size));
+                fill.type = Image.Type.Filled;
+                fill.fillMethod = Image.FillMethod.Horizontal;
+                fills[i] = fill;
+            }
+            return fills;
+        }
+
+        public static void SetStars(Image[] fills, double rating)
+        {
+            for (int i = 0; i < fills.Length; i++) fills[i].fillAmount = Mathf.Clamp01((float)rating - i);
+        }
+
         static Sprite glossy;
         /// <summary>Düğme zemini: altta ince koyu kenar.</summary>
         public static Sprite Glossy => glossy != null ? glossy : (glossy = MakeSprite(128, 32, false, 5));

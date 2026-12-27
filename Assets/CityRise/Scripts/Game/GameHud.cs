@@ -214,6 +214,14 @@ namespace CityRise.Game
             interiorInfo = UIKit.Label("Bilgi", title, "", 26, new Color(1, 1, 1, 0.8f), TextAnchor.UpperCenter);
             interiorInfo.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(600, 40));
 
+            // Başlığın altında yıldız puanı; dokununca ayrıntılar ve müşteri yorumları.
+            ratingButton = UIKit.Button("Memnuniyet", interiorBar, "", UIKit.Panel, ShowRating, 28);
+            ((RectTransform)ratingButton.transform).Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(300, 58));
+            ratingStars = UIKit.Stars(ratingButton.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 2), 34, new Color(1, 1, 1, 0.22f));
+            ratingLabel = ratingButton.GetComponentInChildren<Text>();
+            ratingLabel.alignment = TextAnchor.MiddleRight;
+            ratingLabel.rectTransform.offsetMax = new Vector2(-22, -4);
+
             var back = UIKit.Button("SehreDon", interiorBar, Loc.T("interior.back"), UIKit.Panel, () => game.CloseInterior(), 32);
             ((RectTransform)back.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(28, 28), new Vector2(260, 100));
             collectButton = UIKit.Button("Topla", interiorBar, "", UIKit.Accent, () => { if (interiorPlot != null) eco.Collect(interiorPlot.id); }, 30);
@@ -275,6 +283,7 @@ namespace CityRise.Game
             editButton.gameObject.SetActive(mine && !editing);
             productsButton.gameObject.SetActive(mine && !editing);
             managerButton.gameObject.SetActive(mine && !editing);
+            ratingButton.gameObject.SetActive(mine);
             if (!mine)
             {
                 var neighborDef = eco.catalog.Find(interiorId);
@@ -300,6 +309,8 @@ namespace CityRise.Game
             var b = interiorBusiness;
             var def = eco.catalog.Find(b.businessId);
             interiorTitle.text = Loc.T("biz.title", Loc.T("business." + b.businessId), b.level);
+            UIKit.SetStars(ratingStars, b.rating);
+            ratingLabel.text = RatingText(b.rating);
             int total = b.TotalStock();
             interiorInfo.text = (total == 0 ? Loc.T(b.Managed ? "manager.restocking" : "prod.empty.short") : Loc.T("prod.info", total, Mathf.RoundToInt((float)eco.SalesPerHour(b))))
                 + (WeeklyEvent.IncomeMultiplier(b.businessId) > 1 ? "  ·  " + Loc.T("event.short", WeeklyEvent.Multiplier) : "");
@@ -506,6 +517,11 @@ namespace CityRise.Game
             productPanel.gameObject.SetActive(false);
 
             popupLayer = UIKit.Rect("SatisYazilari", root).Stretch();
+            eco.RatingAlert += (b, good) =>
+            {
+                if (good) Sfx.Play(Sfx.Sound.Coin);
+                Toast(Loc.T(good ? "rating.alert.high" : "rating.alert.low", Loc.T("business." + b.businessId)));
+            };
             eco.Sold += OnSold;
             eco.SoldOut += b => Toast(Loc.T("prod.soldout", Loc.T("business." + b.businessId)));
             eco.ProductionReady += (b, slot) =>
@@ -1294,6 +1310,74 @@ namespace CityRise.Game
         }
 
         // ------------------------------------------------------------ Müdür, günlük ödül, ayarlar
+
+        Button ratingButton;
+        Image[] ratingStars;
+        Text ratingLabel;
+
+        static string RatingText(double rating) => rating.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+
+        /// <summary>Memnuniyet penceresi: puan, kazanca etkisi, puanı oluşturan üç şey ve müşteri yorumları.</summary>
+        void ShowRating()
+        {
+            if (interiorBusiness == null) return;
+            var b = interiorBusiness;
+            int max = eco.MaxLevel(b);
+            OpenModal(new Vector2(1320, 770), out var content);
+            Vector2 tl = new Vector2(0, 1);
+            UIKit.Label("Baslik", content, Loc.T("rating.title"), 44, UIKit.TextDark, TextAnchor.UpperLeft, FontStyle.Bold)
+                .rectTransform.Place(tl, tl, Vector2.zero, new Vector2(900, 60));
+
+            // Sol: puan ve nelerden oluştuğu.
+            var left = UIKit.Box("Puan", content, new Color(1, 1, 1, 0.75f)).rectTransform.Place(tl, tl, new Vector2(0, -80), new Vector2(620, 560));
+            UIKit.Label("Sayi", left, RatingText(b.rating), 72, UIKit.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold).rectTransform.Place(tl, tl, new Vector2(28, -18), new Vector2(150, 90));
+            UIKit.SetStars(UIKit.Stars(left, tl, tl, new Vector2(180, -34), 56, new Color(0, 0, 0, 0.14f)), b.rating);
+            int percent = Mathf.RoundToInt((float)(Satisfaction.IncomeMultiplier(b.rating) - 1) * 100);
+            double target = Satisfaction.Target(b, max);
+            string trend = Loc.T(target > b.rating + 0.05 ? "rating.up" : target < b.rating - 0.05 ? "rating.down" : "rating.steady");
+            string effect = percent == 0 ? Loc.T("rating.none") : (percent > 0 ? "+%" : "-%") + Mathf.Abs(percent);
+            UIKit.Label("Etki", left, Loc.T("rating.effect", effect) + "  ·  " + trend, 25, percent < 0 ? new Color(0.72f, 0.2f, 0.15f) : new Color(0.12f, 0.45f, 0.24f), TextAnchor.MiddleLeft, FontStyle.Bold)
+                .rectTransform.Place(tl, tl, new Vector2(28, -112), new Vector2(570, 36));
+
+            var missing = Satisfaction.Missing(b);
+            string lacking = string.Join(", ", missing.GetRange(0, Mathf.Min(3, missing.Count))) + (missing.Count > 3 ? "…" : "");
+            double shelves = Satisfaction.Shelves(b), care = Satisfaction.Care(b), level = Satisfaction.Level(b, max);
+            var rows = new (string name, double value, string tip)[]
+            {
+                (Loc.T("rating.shelf"), shelves, missing.Count == 0 ? Loc.T("rating.shelf.ok") : Loc.T("rating.shelf.no", lacking)),
+                (Loc.T("rating.care"), care, Loc.T(care >= 1 ? "rating.care.ok" : "rating.care.no")),
+                (Loc.T("rating.level"), level, Loc.T(level >= 1 ? "rating.level.ok" : "rating.level.no")),
+            };
+            for (int i = 0; i < rows.Length; i++)
+            {
+                float y = -172 - i * 126;
+                var (name, value, tip) = rows[i];
+                UIKit.Label("Ad", left, name, 28, UIKit.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold).rectTransform.Place(tl, tl, new Vector2(28, y), new Vector2(400, 36));
+                UIKit.Label("Yuzde", left, "%" + Mathf.RoundToInt((float)value * 100), 26, UIKit.TextDark, TextAnchor.MiddleRight).rectTransform.Place(tl, tl, new Vector2(442, y), new Vector2(150, 36));
+                var bar = UIKit.Box("Cubuk", left, new Color(0, 0, 0, 0.12f)).rectTransform.Place(tl, tl, new Vector2(28, y - 40), new Vector2(564, 24));
+                if (value > 0.01)
+                {
+                    var fill = UIKit.Box("Dolu", bar, value >= 0.75 ? UIKit.Green : value >= 0.35 ? UIKit.Accent : new Color(0.82f, 0.3f, 0.24f)).rectTransform;
+                    fill.anchorMin = Vector2.zero;
+                    fill.anchorMax = new Vector2(Mathf.Clamp01((float)value), 1);
+                    fill.offsetMin = fill.offsetMax = Vector2.zero;
+                }
+                UIKit.Label("Ipucu", left, tip, 23, TextMuted, TextAnchor.MiddleLeft).rectTransform.Place(tl, tl, new Vector2(28, y - 68), new Vector2(564, 32));
+            }
+
+            // Sağ: müşteri yorumları.
+            UIKit.Label("YorumBaslik", content, Loc.T("rating.reviews"), 30, UIKit.TextDark, TextAnchor.UpperLeft, FontStyle.Bold).rectTransform.Place(tl, tl, new Vector2(648, -80), new Vector2(600, 40));
+            var reviews = Satisfaction.Reviews(b, max);
+            for (int i = 0; i < reviews.Count; i++)
+            {
+                var r = reviews[i];
+                var card = UIKit.Box("Yorum", content, new Color(1, 1, 1, 0.75f)).rectTransform.Place(tl, tl, new Vector2(648, -132 - i * 172), new Vector2(612, 156));
+                UIKit.Label("Ad", card, r.name, 26, UIKit.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold).rectTransform.Place(tl, tl, new Vector2(24, -14), new Vector2(300, 36));
+                UIKit.SetStars(UIKit.Stars(card, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -18), 28, new Color(0, 0, 0, 0.14f)), r.stars);
+                UIKit.Label("Metin", card, "“" + Loc.T(r.textKey, r.arg) + "”", 26, UIKit.TextDark, TextAnchor.UpperLeft).rectTransform.Place(tl, tl, new Vector2(24, -60), new Vector2(564, 84));
+            }
+            UIKit.Label("Not", content, Loc.T("rating.hint"), 23, TextMuted, TextAnchor.MiddleLeft).rectTransform.Place(tl, tl, new Vector2(4, -652), new Vector2(1250, 60));
+        }
 
         void ShowManager()
         {

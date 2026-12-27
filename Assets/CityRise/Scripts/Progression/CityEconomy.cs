@@ -153,15 +153,61 @@ namespace CityRise.Progression
 
         // ------------------------------------------------------------ Gelir
 
-        public double NetPerHour(OwnedBusiness owned)
+        /// <summary>Saatlik net kazanç: seviye, haftalık etkinlik ve müşteri memnuniyeti dahil.</summary>
+        public double NetPerHour(OwnedBusiness owned) => BaseNetPerHour(owned) * Satisfaction.IncomeMultiplier(owned.rating);
+
+        /// <summary>Memnuniyet katılmadan saatlik net kazanç.</summary>
+        double BaseNetPerHour(OwnedBusiness owned)
         {
             var def = catalog.Find(owned.businessId);
             // Haftalık etkinlikteki işletme türü katlı kazanır.
             return def == null ? 0 : def.NetPerHourAt(owned.level) * WeeklyEvent.IncomeMultiplier(owned.businessId);
         }
 
+        // ------------------------------------------------------------ Müşteri memnuniyeti
+
+        /// <summary>Puan belirgin biçimde düştü (false) ya da çok yükseldi (true).</summary>
+        public event Action<OwnedBusiness, bool> RatingAlert;
+        readonly HashSet<int> lowAlerted = new HashSet<int>(), highAlerted = new HashSet<int>();
+
+        public int MaxLevel(OwnedBusiness b) => catalog.Find(b.businessId)?.maxLevel ?? 1;
+
+        /// <summary>Canlı satışta müşterinin puana anlık etkisi.</summary>
+        public void Rate(OwnedBusiness b, double delta)
+        {
+            b.rating = Satisfaction.Clamp(b.rating + delta);
+            CheckRating(b);
+        }
+
+        void TickRating(OwnedBusiness b, double seconds)
+        {
+            Satisfaction.Drift(b, Satisfaction.Target(b, MaxLevel(b)), seconds);
+            CheckRating(b);
+        }
+
+        void CheckRating(OwnedBusiness b)
+        {
+            b.bestRating = Math.Max(b.bestRating, b.rating);
+            // Sınırda gidip gelirken bildirim tekrarlanmasın: yeniden uyarmak için puan 0,3 geri dönmeli.
+            if (b.rating < Satisfaction.LowMark) { if (lowAlerted.Add(b.plotId)) RatingAlert?.Invoke(b, false); }
+            else if (b.rating > Satisfaction.LowMark + 0.3) lowAlerted.Remove(b.plotId);
+            if (b.rating >= Satisfaction.HighMark) { if (highAlerted.Add(b.plotId)) RatingAlert?.Invoke(b, true); }
+            else if (b.rating < Satisfaction.HighMark - 0.3) highAlerted.Remove(b.plotId);
+        }
+
+        /// <summary>Kayıttan dönüşte zaten düşük ya da yüksek olan puanlar yeniden duyurulmaz.</summary>
+        void RememberRatings()
+        {
+            foreach (var b in profile.businesses)
+            {
+                if (b.rating < Satisfaction.Min) b.rating = Satisfaction.Start;
+                if (b.rating < Satisfaction.LowMark) lowAlerted.Add(b.plotId);
+                if (b.rating >= Satisfaction.HighMark) highAlerted.Add(b.plotId);
+            }
+        }
+
         /// <summary>Kasanın alabileceği en fazla para (dolunca satış durur; toplamak gerekir).</summary>
-        public double Capacity(OwnedBusiness owned) => Math.Max(50, SalesPerHour(owned) * AveragePrice(owned.businessId) * config.storageHours);
+        public double Capacity(OwnedBusiness owned) => Math.Max(50, BaseNetPerHour(owned) / Products.AverageProfit(owned.businessId) * AveragePrice(owned.businessId) * config.storageHours);
 
         // ------------------------------------------------------------ Satış ve stok
 
@@ -205,6 +251,7 @@ namespace CityRise.Progression
         public void MigrateStock()
         {
             foreach (var b in profile.businesses) { GiveStarterStock(b); GiveStarterIngredients(b); }
+            RememberRatings();
         }
 
         public int DepotCapacity(OwnedBusiness b) => Products.DepotCapacity(b.depotLevel);
@@ -463,6 +510,7 @@ namespace CityRise.Progression
             {
                 ArriveDeliveries(b, true);
                 TickProduction(b);
+                TickRating(b, seconds);
                 if (managersWork && b.Managed) RunManager(b);
                 // Çalışan, dükkanın satış hızına yetişir (yoksa büyük dükkanlarda yükseltme satışı artırmazdı).
                 b.refillCarry += Math.Max(Products.RefillPerSecond, SalesPerHour(b) / 3600.0 * 1.5) * seconds;
@@ -491,6 +539,7 @@ namespace CityRise.Progression
                 {
                     SellManagedOffline(b, (int)Math.Floor(SalesPerHour(b) * hours));
                     total += b.stored - before;
+                    Satisfaction.DriftOffline(b, Satisfaction.Target(b, MaxLevel(b), shelvesFull: true), hours * 3600);
                     continue;
                 }
                 // Yokken çalışan rafları depodan doldurmaya devam eder.
@@ -504,6 +553,7 @@ namespace CityRise.Progression
                 }
                 Refill(b, int.MaxValue);
                 total += b.stored - before;
+                Satisfaction.DriftOffline(b, Satisfaction.Target(b, MaxLevel(b)), hours * 3600);
             }
             return total;
         }

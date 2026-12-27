@@ -72,6 +72,10 @@ namespace CityRise.Progression
         /// <summary>Kesirli satış birikimi (saniyelik akışta küsurat kaybolmasın).</summary>
         public double salesCarry;
         public int unitsSold;
+        /// <summary>Müşteri memnuniyeti: 1-5 yıldız (bkz. Satisfaction).</summary>
+        public double rating = Satisfaction.Start;
+        /// <summary>Şimdiye kadarki en yüksek puan (görev için; sonradan düşse de görev geri gitmez).</summary>
+        public double bestRating;
 
         public int Count(string productId)
         {
